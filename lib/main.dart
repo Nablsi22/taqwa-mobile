@@ -5,6 +5,7 @@ import 'core/theme/taqwa_colors.dart';
 import 'core/theme/taqwa_theme.dart';
 import 'core/network/api_client.dart';
 import 'core/storage/secure_storage_service.dart';
+import 'core/widgets/app_back_guard.dart';
 import 'core/widgets/system_nav_guard.dart';
 import 'features/auth/data/repositories/auth_repository.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
@@ -22,6 +23,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // A release build writes nothing to the phone's log: debugPrint calls
+  // carry FCM tokens and account details, and the log can be read over USB.
+  // (`dart.vm.product` is what kReleaseMode is made of.)
+  if (const bool.fromEnvironment('dart.vm.product')) {
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
   await Firebase.initializeApp();
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
@@ -159,14 +167,16 @@ class _TaqwaAppState extends State<TaqwaApp> {
             return const LoginScreen();
           }
 
+          // «رجوع» on a home screen stays in the app (AppBackGuard).
           switch (authProvider.user!.role) {
             case UserRole.admin:
-              return const AdminHomeScreen();
+              return const AppBackGuard(child: AdminHomeScreen());
             case UserRole.instructor:
-              return const InstructorDashboardScreen();
+              return const AppBackGuard(child: InstructorDashboardScreen());
             case UserRole.student:
-              return const StudentDashboardScreen();
+              return const AppBackGuard(child: StudentDashboardScreen());
             case UserRole.supervisor:
+              // Guards itself: its tabs come back to «الرئيسية» first.
               return const SupervisorHomeScreen();
           }
         },

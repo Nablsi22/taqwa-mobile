@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/theme/taqwa_colors.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_error.dart';
 import '../../../instructor/data/instructor_model.dart';
 import '../../../instructor/presentation/screens/add_edit_instructor_screen.dart';
 
@@ -286,7 +287,10 @@ class _AdminManageInstructorsScreenState
           title: const Text('حذف المعلم',
               style:
                   TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-          content: Text('هل أنت متأكد من حذف ${instructor['fullName']}؟',
+          content: Text(
+              'هل أنت متأكد من حذف ${instructor['fullName']}؟\n\n'
+              'إن كان لديه طلاب فيجب نقلهم إلى معلم آخر أولاً. '
+              'يبقى سجلّه السابق من تسميع ونقاط وحضور محفوظاً كما هو.',
               style: const TextStyle(fontFamily: 'Cairo')),
           actions: [
             TextButton(
@@ -309,12 +313,30 @@ class _AdminManageInstructorsScreenState
     );
     if (confirmed == true) {
       try {
-        await ApiClient.instance.delete('/instructors/${instructor['id']}');
+        final response =
+            await ApiClient.instance.delete('/instructors/${instructor['id']}');
+        final data = response.data;
+        final message = data is Map && data['message'] is String
+            ? data['message'] as String
+            : 'تم حذف المعلم بنجاح';
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(message,
+                  style: const TextStyle(fontFamily: 'Cairo')),
+              backgroundColor: TaqwaColors.islamicGreen,
+            ),
+          );
+        }
         _loadData();
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$e'), backgroundColor: Colors.red),
+            SnackBar(
+              content: Text(apiErrorMessage(e),
+                  style: const TextStyle(fontFamily: 'Cairo')),
+              backgroundColor: Colors.red,
+            ),
           );
         }
       }

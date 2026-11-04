@@ -4,6 +4,7 @@ import '../../data/surah_data.dart';
 import '../../data/quran_cache_service.dart';
 import 'quran_page_viewer_screen.dart';
 import 'quran_download_screen.dart';
+import '../../../../core/widgets/developer_credit.dart';
 
 class QuranSurahListScreen extends StatefulWidget {
   const QuranSurahListScreen({super.key});
@@ -318,6 +319,8 @@ class _QuranSurahListScreenState extends State<QuranSurahListScreen> {
                 ),
               ),
             ),
+            // The maker's signature, at the very end of the page.
+            const SliverToBoxAdapter(child: DeveloperCredit(padding: EdgeInsets.fromLTRB(24, 4, 24, 24))),
           ],
         ),
       ),

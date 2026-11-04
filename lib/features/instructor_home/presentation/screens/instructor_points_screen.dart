@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import '../../../../core/theme/taqwa_colors.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/utils/record_date.dart';
+import '../../../../core/widgets/record_date_tile.dart';
 
 class InstructorPointsScreen extends StatefulWidget {
   final List<Map<String, dynamic>> students;
@@ -18,6 +20,10 @@ class _InstructorPointsScreenState extends State<InstructorPointsScreen> {
   String? _deductCategoryId;
   bool _isLoading = true;
   bool _isApplying = false;
+
+  /// «تاريخ التسجيل» for every award made from this screen — today unless
+  /// the instructor picks an earlier day in the bar above the list.
+  DateTime _recordDate = RecordDate.today();
 
   @override
   void initState() {
@@ -136,18 +142,24 @@ class _InstructorPointsScreenState extends State<InstructorPointsScreen> {
       debugPrint(
           'Student: $studentName, Amount: $amount, IsEarn: $isEarn, Category: $categoryId');
 
+      final day = RecordDate.apiValueOrNull(_recordDate);
       await ApiClient.instance.post('/points/award', data: {
         'studentId': studentId,
         'categoryId': categoryId,
         'amount': amount.abs(),
         'description': description,
+        if (day != null) 'date': day,
       });
 
+      final dateNote = day == null
+          ? ''
+          : ' — بتاريخ ${RecordDate.formatShort(_recordDate)}';
       if (isEarn) {
-        _showMessage('تمت إضافة +${amount.abs()} نقطة لـ $studentName ($description)');
+        _showMessage(
+            'تمت إضافة +${amount.abs()} نقطة لـ $studentName ($description)$dateNote');
       } else {
         _showMessage(
-          'تم خصم -${amount.abs()} نقطة من $studentName ($description)',
+          'تم خصم -${amount.abs()} نقطة من $studentName ($description)$dateNote',
           isDeduct: true,
         );
       }
@@ -277,11 +289,14 @@ class _InstructorPointsScreenState extends State<InstructorPointsScreen> {
                                         fontSize: 18,
                                         fontWeight: FontWeight.bold,
                                         color: TaqwaColors.domeBlue)),
-                                Text('إدارة النقاط',
+                                Text(
+                                    'إدارة النقاط · ${RecordDate.formatArabic(_recordDate)}',
                                     style: TextStyle(
                                         fontFamily: 'Cairo',
                                         fontSize: 12,
-                                        color: Colors.grey.shade500)),
+                                        color: RecordDate.isToday(_recordDate)
+                                            ? Colors.grey.shade500
+                                            : const Color(0xFF9A7D0A))),
                               ],
                             ),
                           ),
@@ -636,13 +651,32 @@ class _InstructorPointsScreenState extends State<InstructorPointsScreen> {
                                 color: Colors.grey.shade500,
                                 fontSize: 16)),
                       )
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: widget.students.length,
-                        itemBuilder: (context, index) {
-                          final student = widget.students[index];
-                          return _buildStudentTile(student, index);
-                        },
+                    : Column(
+                        children: [
+                          // Pinned, so the date every award below is filed
+                          // under stays in view while scrolling the list.
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                            child: RecordDateTile(
+                              date: _recordDate,
+                              label: 'تاريخ تسجيل النقاط لجميع الطلاب أدناه',
+                              enabled: !_isApplying,
+                              onChanged: (d) =>
+                                  setState(() => _recordDate = d),
+                            ),
+                          ),
+                          Expanded(
+                            child: ListView.builder(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                              itemCount: widget.students.length,
+                              itemBuilder: (context, index) {
+                                final student = widget.students[index];
+                                return _buildStudentTile(student, index);
+                              },
+                            ),
+                          ),
+                        ],
                       ),
             // Loading overlay when applying points
             if (_isApplying)

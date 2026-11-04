@@ -3,32 +3,39 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/taqwa_colors.dart';
+import '../../../../core/widgets/developer_credit.dart';
 import '../../../../core/utils/meeting_days.dart';
 import '../../../attendance_stats/data/attendance_stats_models.dart';
 import '../../../attendance_stats/presentation/attendance_ui.dart';
 import '../../data/supervisor_api.dart';
 import '../../data/supervisor_models.dart';
+import '../../data/supervisor_summary_models.dart';
 import '../help/supervisor_help.dart';
 import '../help/supervisor_prefs.dart';
 import '../supervisor_ui.dart';
 import '../welcome/director_identity.dart';
 import '../welcome/slogan_calligraphy.dart';
+import 'supervisor_summary_section.dart';
 
-/// «الرئيسية» — the director's first screen: the whole course in four cards,
-/// each one sentence and one number, each opening the screen with the detail.
+/// «الرئيسية» — the director's first screen, top to bottom:
 ///
-///   1. which حلقات did not record the last session;
-///   2. how many students came, out of the whole course;
-///   3. which students need a call;
-///   4. the guide.
+///   «أرقام آخر يوم دوام»  nine small tiles — the course, then its last
+///                          required session — each explaining itself;
+///   «خلاصة الدورة»        three cards, one sentence and the names each:
+///                          حلقات that did not record, who came, who needs
+///                          a call;
+///   «سجل الحضور اليومي»   every recorded day with how many came;
+///   the guide.
 ///
-/// The three reads are the same ones the other tabs make; each card stands
-/// on its own, so one failed read never blanks the others.
+/// Each section stands on its own read, so one failed read never blanks the
+/// others; on a server without /supervisor/sessions the daily list shows the
+/// last session only and says why.
 class SupervisorOverviewTab extends StatefulWidget {
   const SupervisorOverviewTab({
     super.key,
     required this.api,
     required this.onOpenTab,
+    required this.onOpenDay,
     required this.onOpenGuide,
     this.preview = false,
   });
@@ -37,6 +44,9 @@ class SupervisorOverviewTab extends StatefulWidget {
 
   /// 1 الأساتذة · 2 الجلسة · 3 الطلاب.
   final ValueChanged<int> onOpenTab;
+
+  /// Opens «الجلسة» on one day (YYYY-MM-DD).
+  final ValueChanged<String> onOpenDay;
   final VoidCallback onOpenGuide;
   final bool preview;
 
@@ -51,6 +61,11 @@ class _SupervisorOverviewTabState extends State<SupervisorOverviewTab> {
   DisciplineResult? _teachers;
   SupervisedDay? _day;
   StudentsStatsResult? _students;
+  CourseOverview? _overview;
+  SessionsResult? _sessions;
+
+  /// The server predates /supervisor/sessions.
+  bool _sessionsUnavailable = false;
 
   @override
   void initState() {
@@ -63,12 +78,13 @@ class _SupervisorOverviewTabState extends State<SupervisorOverviewTab> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    var unavailable = 0;
-    Future<T?> guard<T>(Future<T> f) async {
+    // Which reads the server does not have yet, by their index below.
+    final unavailable = <int>{};
+    Future<T?> guard<T>(int index, Future<T> f) async {
       try {
         return await f;
       } on SupervisorUnavailable {
-        unavailable++;
+        unavailable.add(index);
         return null;
       } catch (_) {
         return null;
@@ -76,16 +92,21 @@ class _SupervisorOverviewTabState extends State<SupervisorOverviewTab> {
     }
 
     final results = await Future.wait<Object?>([
-      guard(widget.api.getInstructors()),
-      guard(widget.api.getDay()),
-      guard(widget.api.getStudents()),
+      guard(0, widget.api.getInstructors()),
+      guard(1, widget.api.getDay()),
+      guard(2, widget.api.getStudents()),
+      guard(3, widget.api.getOverview()),
+      guard(4, widget.api.getSessions()),
     ]);
     if (!mounted) return;
     setState(() {
       _teachers = results[0] as DisciplineResult? ?? _teachers;
       _day = results[1] as SupervisedDay? ?? _day;
       _students = results[2] as StudentsStatsResult? ?? _students;
-      _unavailable = unavailable == 3;
+      _overview = results[3] as CourseOverview? ?? _overview;
+      _sessions = results[4] as SessionsResult? ?? _sessions;
+      _unavailable = unavailable.containsAll(const {0, 1, 2});
+      _sessionsUnavailable = unavailable.contains(4);
       _loading = false;
     });
   }
@@ -108,22 +129,95 @@ class _SupervisorOverviewTabState extends State<SupervisorOverviewTab> {
             const SizedBox(height: 12),
             _HelpTip(onDismiss: _dismissTip),
           ],
-          const SectionTitle('خلاصة الدورة', help: HelpTopic.overview),
-          if (_unavailable)
+          if (_unavailable) ...[
+            const SectionTitle('خلاصة الدورة', help: HelpTopic.overview),
             const SoftCard(
               child: QuietNote(
                 icon: Icons.cloud_off_rounded,
                 text: 'لوحة مدير الدورة تظهر بعد تحديث الخادم.',
               ),
-            )
-          else ...[
+            ),
+            const SizedBox(height: 12),
+          ] else ...[
+            const SectionTitle('أرقام آخر يوم دوام', help: HelpTopic.numbers),
+            _numbers(),
+            const SectionTitle('خلاصة الدورة', help: HelpTopic.overview),
             _teachersCard(),
             _attendanceCard(),
             _studentsCard(),
+            const SectionTitle('سجل الحضور اليومي', help: HelpTopic.sessionLog),
+            _sessionLog(),
+            const SizedBox(height: 16),
           ],
           _GuideCard(onOpen: widget.onOpenGuide),
+          // The maker's signature: the one place the director sees it.
+          const DeveloperCredit(pinned: true, padding: EdgeInsets.fromLTRB(24, 32, 24, 8)),
         ],
       ),
+    );
+  }
+
+  // ── The numbers of the last session ────────────────────────────────────
+
+  Widget _numbers() {
+    final o = _overview;
+    if (o == null) {
+      return SoftCard(
+        child: QuietNote(
+          icon: _loading ? Icons.hourglass_bottom_rounded : Icons.refresh_rounded,
+          text: _loading
+              ? 'جارٍ التحميل…'
+              : 'تعذّر تحميل الأرقام — اسحب الصفحة إلى الأسفل لإعادة المحاولة.',
+        ),
+      );
+    }
+    return SupervisorNumbers(
+      overview: o,
+      onOpenTab: widget.onOpenTab,
+      onOpenDay: widget.onOpenDay,
+    );
+  }
+
+  // ── Every recorded day ─────────────────────────────────────────────────
+
+  Widget _sessionLog() {
+    final s = _sessions;
+    if (s != null) {
+      return SessionLog(days: s.days, today: s.today, onOpenDay: widget.onOpenDay);
+    }
+    if (_sessionsUnavailable) {
+      // An older server: the last session from the day read, until it updates.
+      final d = _day;
+      return SessionLog(
+        days: d == null || d.date == null ? const [] : [_totalsOf(d)],
+        onOpenDay: widget.onOpenDay,
+        partial: true,
+      );
+    }
+    return SoftCard(
+      child: QuietNote(
+        icon: _loading ? Icons.hourglass_bottom_rounded : Icons.refresh_rounded,
+        text: _loading
+            ? 'جارٍ التحميل…'
+            : 'تعذّر تحميل السجل — اسحب الصفحة إلى الأسفل لإعادة المحاولة.',
+      ),
+    );
+  }
+
+  /// One day's totals from the day screen's read, counted the same way.
+  static SessionTotals _totalsOf(SupervisedDay d) {
+    int sum(int Function(SupervisedHalaqa) f) => d.halaqas.fold(0, (t, h) => t + f(h));
+    return SessionTotals(
+      date: d.date!,
+      kind: d.kind,
+      expected: sum((h) => h.students),
+      halaqas: d.halaqas.length,
+      halaqasRecorded: d.halaqas.where((h) => h.recorded).length,
+      present: sum((h) => h.present),
+      lateCount: sum((h) => h.lateCount),
+      absent: sum((h) => h.absent),
+      excused: sum((h) => h.excused),
+      unmarked: sum((h) => h.unmarked),
     );
   }
 
@@ -193,29 +287,13 @@ class _SupervisorOverviewTabState extends State<SupervisorOverviewTab> {
       caption: '${dayLabel(d.date)} · ${optional ? 'يوم اختياري' : 'يوم إلزامي'}',
       big: '$came',
       headline: 'حضروا من أصل ${studentsAr(all)} في الدورة',
-      detail: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              CountTile(count: sum((h) => h.present), label: 'حاضر', color: AttendanceColors.present),
-              CountTile(count: sum((h) => h.lateCount), label: 'متأخر', color: AttendanceColors.lateArrival),
-              if (!optional) ...[
-                CountTile(count: sum((h) => h.absent), label: 'غائب', color: AttendanceColors.absent),
-                CountTile(count: sum((h) => h.excused), label: 'بعذر', color: AttendanceColors.excused),
-              ],
-            ],
-          ),
-          if (waiting > 0) ...[
-            const SizedBox(height: 8),
-            QuietNote(
+      // The counts by status are the tiles of «أرقام آخر يوم دوام» above.
+      detail: waiting == 0
+          ? null
+          : QuietNote(
               icon: Icons.hourglass_bottom_rounded,
-              text: '${_halaqasAr(waiting)} لم تسجّل هذا اليوم بعد، فقد يزيد العدد.',
+              text: '${halaqasAr(waiting)} لم تسجّل هذا اليوم بعد، فقد يزيد العدد.',
             ),
-          ],
-        ],
-      ),
       action: 'عرض الجلسة',
       help: HelpTopic.day,
       onTap: () => widget.onOpenTab(2),
@@ -269,14 +347,6 @@ class _SupervisorOverviewTabState extends State<SupervisorOverviewTab> {
       onTap: _load,
     );
   }
-}
-
-/// «حلقة واحدة» · «حلقتان» · «3 حلقات» · «11 حلقة».
-String _halaqasAr(int n) {
-  if (n == 1) return 'حلقة واحدة';
-  if (n == 2) return 'حلقتان';
-  if (n % 100 >= 3 && n % 100 <= 10) return '$n حلقات';
-  return '$n حلقة';
 }
 
 class _Greeting extends StatelessWidget {

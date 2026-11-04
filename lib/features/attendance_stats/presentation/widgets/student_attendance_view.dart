@@ -5,6 +5,7 @@ import '../../../../core/utils/meeting_days.dart';
 import '../../data/attendance_stats_api.dart';
 import '../../data/attendance_stats_models.dart';
 import '../attendance_ui.dart';
+import '../../../../core/widgets/developer_credit.dart';
 
 /// A student's attendance: the course summary (ثابت / متذبذب / منقطع, how many
 /// sessions attended), a call-the-family prompt after consecutive absences,
@@ -177,6 +178,8 @@ class _StudentAttendanceViewState extends State<StudentAttendanceView>
           _buildSummary(),
           const SizedBox(height: 12),
           _buildCalendar(),
+          // The maker's signature, at the very end of the page.
+          const DeveloperCredit(),
         ],
       ),
     );

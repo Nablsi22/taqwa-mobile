@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/theme/taqwa_colors.dart';
+import '../../../../core/widgets/developer_credit.dart';
 import '../providers/auth_provider.dart';
 
 /// Login screen for the Taqwa app.
@@ -681,30 +682,13 @@ class _LoginScreenState extends State<LoginScreen>
   // FOOTER (minimal, no repeated text)
   // ══════════════════════════════════════════════════════════════════
 
-  Widget _buildFooter() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          width: 24,
-          height: 1,
-          color: Colors.white.withValues(alpha: 0.18),
-        ),
-        const SizedBox(width: 10),
-        Icon(
-          Icons.auto_awesome_rounded,
-          size: 12,
-          color: TaqwaColors.minaretGold.withValues(alpha: 0.55),
-        ),
-        const SizedBox(width: 10),
-        Container(
-          width: 24,
-          height: 1,
-          color: Colors.white.withValues(alpha: 0.18),
-        ),
-      ],
-    );
-  }
+  /// The quiet signature under the card: ornament, name, addresses.
+  Widget _buildFooter() => const DeveloperCredit(
+        onDark: true,
+        pinned: true,
+        padding: EdgeInsets.symmetric(horizontal: 8),
+      );
+
 }
 
 // ════════════════════════════════════════════════════════════════════

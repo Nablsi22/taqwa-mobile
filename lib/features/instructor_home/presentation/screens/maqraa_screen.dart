@@ -32,7 +32,7 @@ class _MaqraaScreenState extends State<MaqraaScreen> {
   SubstituteMode? get _substitute => widget.substitute;
   bool get _byProxy => _substitute != null;
 
-  /// Gold for your own مقرأة, violet when it is someone else's حلقة.
+  /// Gold for your own مقرأة, night navy when it is someone else's حلقة.
   Color get _accent =>
       _byProxy ? SubstituteColors.header : TaqwaColors.minaretGold;
 
@@ -603,7 +603,7 @@ class _MaqraaScreenState extends State<MaqraaScreen> {
                 ),
               ),
 
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
             ],
           ),
         ),

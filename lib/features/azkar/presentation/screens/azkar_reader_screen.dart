@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/theme/taqwa_colors.dart';
 import '../../data/azkar_data.dart';
+import '../../../../core/widgets/developer_credit.dart';
 
 class AzkarReaderScreen extends StatefulWidget {
   final AzkarCategory category;
@@ -229,7 +230,8 @@ class _AzkarReaderScreenState extends State<AzkarReaderScreen> {
               ),
             ),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 20)),
+            // The maker's signature, at the very end of the page.
+            const SliverToBoxAdapter(child: DeveloperCredit(padding: EdgeInsets.fromLTRB(24, 8, 24, 24))),
           ],
         ),
       ),

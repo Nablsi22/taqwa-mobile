@@ -60,12 +60,29 @@ class AuthProvider extends ChangeNotifier {
           ? AuthStatus.authenticated
           : AuthStatus.unauthenticated;
       debugPrint('🔄 [AUTH] Auto-login result: $_status');
+      if (_user != null) _refreshPushRegistration();
     } catch (e) {
       debugPrint('🔄 [AUTH] Auto-login failed: $e');
       _status = AuthStatus.unauthenticated;
     }
 
     notifyListeners();
+  }
+
+  /// A phone that stays signed in for months never goes through [login], so
+  /// it would keep whatever device token the server stored back then — and
+  /// the evening reminders would miss it. On every start, quietly listen for
+  /// notifications again and send the current token. Never awaited: the
+  /// home screen must not wait for Firebase.
+  void _refreshPushRegistration() {
+    Future<void>(() async {
+      try {
+        await NotificationService.instance.initialize();
+        await NotificationService.instance.registerTokenWithServer();
+      } catch (e) {
+        debugPrint('🔔 [AUTH] Push registration skipped: $e');
+      }
+    });
   }
 
   Future<void> logout() async {

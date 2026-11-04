@@ -13,7 +13,7 @@ import '../widgets/group_picker_sheet.dart';
 ///
 /// The students of the absent teacher, names only, as the mosque agreed:
 ///   • tap a student → his own recitation form (the same one you use for
-///     your students, in the by-proxy violet);
+///     your students, in the by-proxy navy and gold);
 ///   • «المقرأة الجماعية» → the group recitation, as before;
 ///   • when the حلقة is shared out between several teachers, «طلابي اليوم»
 ///     puts the ones sitting with you on top, and المقرأة covers only them.

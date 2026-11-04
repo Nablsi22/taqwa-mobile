@@ -86,9 +86,17 @@ class _AuthInterceptor extends Interceptor {
     handler.next(options);
   }
 
+  /// Marks a request already replayed once with a fresh token.
+  static const _retriedKey = 'taqwa_retried_after_refresh';
+
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
-    if (err.response?.statusCode == 401) {
+    final path = err.requestOptions.path;
+    // A refused sign-in or refresh is final: refreshing again would loop.
+    final isAuthPath =
+        path.contains('/auth/login') || path.contains('/auth/refresh');
+    final alreadyRetried = err.requestOptions.extra[_retriedKey] == true;
+    if (err.response?.statusCode == 401 && !isAuthPath && !alreadyRetried) {
       try {
         final refreshToken = await _storage.getRefreshToken();
         if (refreshToken == null) {
@@ -110,6 +118,7 @@ class _AuthInterceptor extends Interceptor {
 
         final retryOptions = err.requestOptions;
         retryOptions.headers['Authorization'] = 'Bearer $newAccessToken';
+        retryOptions.extra[_retriedKey] = true;
 
         final retryResponse = await _dio.fetch(retryOptions);
         return handler.resolve(retryResponse);

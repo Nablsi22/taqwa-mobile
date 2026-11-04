@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import '../../../core/network/api_client.dart';
 import '../../attendance_stats/data/attendance_stats_models.dart';
 import 'supervisor_models.dart';
+import 'supervisor_summary_models.dart';
 
 /// The server predates `/supervisor` (404 "Cannot GET"). The director's
 /// screens then say so in one calm line instead of showing an error.
@@ -59,6 +60,21 @@ class SupervisorApi {
       'termId': ?termId,
     });
     return SupervisedDay.fromJson(body);
+  }
+
+  /// The course in figures: its students by attendance, its last required
+  /// session across every حلقة, and the rules behind both.
+  Future<CourseOverview> getOverview({int? termId}) async {
+    final body = await _get('/supervisor/overview', {'termId': ?termId});
+    return CourseOverview.fromJson(body);
+  }
+
+  /// Every recorded day of the course, newest first, with the whole
+  /// mosque's counts. A server older than this route throws
+  /// [SupervisorUnavailable].
+  Future<SessionsResult> getSessions({int? termId}) async {
+    final body = await _get('/supervisor/sessions', {'termId': ?termId});
+    return SessionsResult.fromJson(body);
   }
 
   /// Every student of the course with his classification.

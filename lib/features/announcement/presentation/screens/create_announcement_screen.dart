@@ -4,6 +4,7 @@ import '../../../../core/theme/taqwa_colors.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/announcement_api.dart';
+import '../../../../core/widgets/developer_credit.dart';
 
 class CreateAnnouncementScreen extends StatefulWidget {
   final Map<String, dynamic>? announcement; // null = create mode
@@ -289,6 +290,8 @@ class _CreateAnnouncementScreenState extends State<CreateAnnouncementScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
+                // The maker's signature, at the very end of the page.
+                const Center(child: DeveloperCredit(padding: EdgeInsets.fromLTRB(24, 16, 24, 8))),
               ],
             ),
           ),

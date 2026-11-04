@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/taqwa_colors.dart';
 import '../../../azkar/data/azkar_data.dart';
 import 'azkar_reader_screen.dart';
+import '../../../../core/widgets/developer_credit.dart';
 
 class AzkarHomeScreen extends StatelessWidget {
   const AzkarHomeScreen({super.key});
@@ -137,6 +138,8 @@ class AzkarHomeScreen extends StatelessWidget {
                 child: _QuickTasbihWidget(),
               ),
             ),
+            // The maker's signature, at the very end of the page.
+            const SliverToBoxAdapter(child: DeveloperCredit()),
           ],
         ),
       ),

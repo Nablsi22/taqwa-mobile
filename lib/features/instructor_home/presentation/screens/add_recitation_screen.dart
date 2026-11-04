@@ -7,6 +7,8 @@ import '../../../recitation/data/recitation_api.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../terms/presentation/widgets/term_selector.dart';
 import '../../../substitute/presentation/substitute_ui.dart';
+import '../../../../core/widgets/record_date_tile.dart';
+import '../../../../core/network/api_error.dart';
 
 // ╔═══════════════════════════════════════════════════════════════════╗
 // WHY THERE IS NO "WHOLE SURA" MODE ANY MORE
@@ -93,7 +95,7 @@ class AddRecitationScreen extends StatefulWidget {
   final String studentName;
 
   /// Recording for a student of another حلقة («استلام حلقة»): the same form,
-  /// in the by-proxy violet and under a banner naming his teacher, so it is
+  /// in the by-proxy navy and gold and under a banner naming his teacher, so it is
   /// never taken for one of your own students. The recitation is filed
   /// under you as the one who heard it, exactly as المقرأة by proxy is.
   final SubstituteMode? substitute;
@@ -282,6 +284,14 @@ class _AddRecitationScreenState extends State<AddRecitationScreen> {
   // Date picker
   // ═══════════════════════════════════════════════════════════════════
   Future<void> _pickDate() async {
+    // The hadith branch is filed by date under the ACTIVE course, which the
+    // backend bounds to the course's first day → the shared, course-bounded
+    // picker. The Quran branch keeps its own picker unchanged.
+    if (_tab == _RecitationTab.hadith) {
+      final day = await showRecordDatePicker(context, initial: _selectedDate);
+      if (day != null) setState(() => _selectedDate = day);
+      return;
+    }
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
@@ -454,8 +464,10 @@ class _AddRecitationScreenState extends State<AddRecitationScreen> {
                 _buildHomeworkSection(),
                 const SizedBox(height: 24),
                 _buildSaveButton(),
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
               ] else ...[
+                _buildDateCard(),
+                const SizedBox(height: 12),
                 _buildHadithPickerCard(),
                 const SizedBox(height: 12),
                 if (_selectedHadith != null) ...[
@@ -463,7 +475,7 @@ class _AddRecitationScreenState extends State<AddRecitationScreen> {
                   const SizedBox(height: 12),
                 ],
                 _buildHadithSaveButton(),
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
               ],
             ],
           ),
@@ -824,6 +836,7 @@ class _AddRecitationScreenState extends State<AddRecitationScreen> {
       final result = await _recitationApi.recordHadithRecitation(
         studentId: widget.studentId,
         hadithNumber: hadithNumber,
+        date: _selectedDate,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -853,7 +866,8 @@ class _AddRecitationScreenState extends State<AddRecitationScreen> {
       if (e.response?.statusCode == 409) {
         _showError(_kAlreadyRecorded);
       } else {
-        _showError(_kGenericError);
+        // e.g. a date before the course started — the server says why.
+        _showError(apiErrorMessage(e, fallback: _kGenericError));
       }
     } catch (_) {
       _showError(_kGenericError);

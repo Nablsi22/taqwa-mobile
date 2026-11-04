@@ -5,6 +5,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/announcement_api.dart';
 import 'create_announcement_screen.dart';
+import '../../../../core/widgets/developer_credit.dart';
 
 class AnnouncementListScreen extends StatefulWidget {
   const AnnouncementListScreen({super.key});
@@ -289,8 +290,11 @@ class _AnnouncementListScreenState extends State<AnnouncementListScreen> {
       color: TaqwaColors.domeBlue,
       child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-        itemCount: _announcements.length,
-        itemBuilder: (ctx, i) => _buildAnnouncementCard(_announcements[i]),
+        itemCount: _announcements.length + 1,
+        // The maker's signature, after the last announcement.
+        itemBuilder: (ctx, i) => i == _announcements.length
+            ? const DeveloperCredit()
+            : _buildAnnouncementCard(_announcements[i]),
       ),
     );
   }

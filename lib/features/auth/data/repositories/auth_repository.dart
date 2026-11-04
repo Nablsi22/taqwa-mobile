@@ -88,6 +88,11 @@ class AuthRepository {
         } else if (statusCode == 403) {
           return 'ليس لديك صلاحية للوصول';
         } else if (statusCode == 429) {
+          // The server says how long to wait (an account locked after
+          // repeated wrong passwords, or too many requests at once).
+          final data = e.response?.data;
+          final message = data is Map ? data['message'] : null;
+          if (message is String && message.trim().isNotEmpty) return message;
           return 'محاولات كثيرة. حاول مرة أخرى لاحقاً';
         }
         return 'حدث خطأ في الخادم';

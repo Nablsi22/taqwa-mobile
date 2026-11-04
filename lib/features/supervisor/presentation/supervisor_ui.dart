@@ -16,8 +16,8 @@ import 'help/supervisor_help.dart';
 // or covered by somebody else.
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Colours of recording discipline. "Covered" borrows the by-proxy violet
-/// from «حلقات أخرى», so a substitute is the same colour everywhere.
+/// Colours of recording discipline. "Covered" borrows the by-proxy night
+/// navy from «حلقات أخرى», so a substitute is the same colour everywhere.
 class DisciplineColors {
   DisciplineColors._();
 

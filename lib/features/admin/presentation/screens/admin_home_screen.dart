@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../supervisor/presentation/screens/supervisor_accounts_screen.dart';
 import '../../../supervisor/presentation/screens/supervisor_home_screen.dart';
+import '../../../scheduled_notifications/presentation/admin_evening_notifications_screen.dart';
 import '../../../../core/theme/taqwa_colors.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../announcement/presentation/screens/announcement_list_screen.dart';
@@ -15,6 +16,10 @@ import '../../../auth/presentation/widgets/logout_dialog.dart';
 import 'admin_manage_students_screen.dart';
 import 'admin_manage_instructors_screen.dart';
 import '../../../../core/widgets/taqwa_slogan_banner.dart';
+import '../../../../core/widgets/stat_tile.dart';
+import '../../../../core/utils/meeting_days.dart';
+import '../../../attendance_stats/presentation/attendance_explain.dart';
+import '../../../attendance_stats/presentation/attendance_ui.dart' show studentsAr;
 import 'admin_credentials_screen.dart';
 import '../../../terms/presentation/screens/admin_terms_screen.dart';
 
@@ -43,6 +48,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   int _studentExcused = 0;
   int _windowWeeks = 4;
   int _regularMaxMissed = 1;
+
+  // The rest of the overview, for the explanation behind each number.
+  int _courseStudents = 0;
+  int _irregularStudents = 0;
+  int _inactiveStudents = 0;
+  int _noDataStudents = 0;
+  int _frozenStudents = 0;
+  int _studentLate = 0;
+  int _studentUnmarked = 0;
+  int _expectedStudents = 0;
+  int _instructorUnrecorded = 0;
+  List<String> _halaqasNotRecorded = const [];
+  MeetingDays _meetingDays = const MeetingDays();
 
   /// The day the attendance cards describe: «آخر يوم دوام» from the server,
   /// or null when the figures are for today (older server, or no session
@@ -126,6 +144,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
       _regularStudents = _asInt(students['regular']);
       _activeStudents = _asInt(students['active']);
+      _courseStudents = _asInt(students['total']);
+      _irregularStudents = _asInt(students['irregular']);
+      _inactiveStudents = _asInt(students['inactive']);
+      _noDataStudents = _asInt(students['noData']);
+      _frozenStudents = _asInt(students['frozen']);
+      final course = body['course'];
+      _meetingDays = course is Map ? MeetingDays.fromJson(course['meetingDays']) : const MeetingDays();
       if (rules is Map) {
         final days = _asInt(rules['windowDays']);
         if (days > 0) _windowWeeks = (days / 7).round();
@@ -135,8 +160,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       final day = last['date'];
       _sessionDay = day is String ? day : null;
       _studentPresent = _asInt(last['present']) + _asInt(last['late']);
+      _studentLate = _asInt(last['late']);
       _studentExcused = _asInt(last['excused']);
       _studentAbsent = _asInt(last['absent']) + _studentExcused;
+      _studentUnmarked = _asInt(last['unmarked']);
+      _expectedStudents = _asInt(last['expected']);
+      final notRecorded = last['halaqasNotRecorded'];
+      _halaqasNotRecorded = notRecorded is List
+          ? notRecorded.map((e) => e.toString()).toList(growable: false)
+          : const [];
       return true;
     } catch (_) {
       return false;
@@ -165,6 +197,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         // Older server: today's figures, as before.
         _sessionDay = null;
         _studentExcused = 0;
+        _studentLate = 0;
+        _studentUnmarked = 0;
+        _expectedStudents = 0;
+        _halaqasNotRecorded = const [];
         try {
           final statsRes =
               await ApiClient.instance.get('/attendance/stats?date=$today');
@@ -181,11 +217,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         final sheet = instSheetRes.data['sheet'] as List? ?? [];
         _instructorPresent = 0;
         _instructorAbsent = 0;
+        _instructorUnrecorded = 0;
         for (final entry in sheet) {
           if (entry['present'] == true) {
             _instructorPresent++;
           } else if (entry['present'] == false) {
             _instructorAbsent++;
+          } else {
+            _instructorUnrecorded++;
           }
         }
       } catch (_) {}
@@ -291,36 +330,41 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       : Column(
                           children: [
                             // ── Row 1: Counts ──
-                            Row(
-                              children: [
-                                _buildStatCard(Icons.people, 'الطلاب',
-                                    '$_totalStudents', TaqwaColors.skyBlue),
-                                const SizedBox(width: 10),
-                                _buildStatCard(
-                                    Icons.school,
-                                    'المعلمون',
-                                    '$_totalInstructors',
-                                    TaqwaColors.islamicGreen),
-                              ],
-                            ),
+                            StatTileGrid(tiles: [
+                              StatTile(
+                                icon: Icons.people,
+                                label: 'الطلاب',
+                                value: '$_totalStudents',
+                                color: TaqwaColors.skyBlue,
+                                explanation: _explainTotalStudents(),
+                              ),
+                              StatTile(
+                                icon: Icons.school,
+                                label: 'المعلمون',
+                                value: '$_totalInstructors',
+                                color: TaqwaColors.islamicGreen,
+                                explanation: _explainInstructors(),
+                              ),
+                            ]),
                             if (_hasOverview) ...[
                               const SizedBox(height: 10),
                               // ── Row 1b: Regular / active students ──
-                              Row(
-                                children: [
-                                  _buildStatCard(
-                                      Icons.verified_user_outlined,
-                                      'الطلاب الثابتون',
-                                      '$_regularStudents',
-                                      const Color(0xFF16A085)),
-                                  const SizedBox(width: 10),
-                                  _buildStatCard(
-                                      Icons.how_to_reg_outlined,
-                                      'الطلاب النشِطون',
-                                      '$_activeStudents',
-                                      TaqwaColors.domeBlue),
-                                ],
-                              ),
+                              StatTileGrid(tiles: [
+                                StatTile(
+                                  icon: Icons.verified_user_outlined,
+                                  label: 'الطلاب الثابتون',
+                                  value: '$_regularStudents',
+                                  color: const Color(0xFF16A085),
+                                  explanation: _explainRegular(),
+                                ),
+                                StatTile(
+                                  icon: Icons.how_to_reg_outlined,
+                                  label: 'الطلاب النشِطون',
+                                  value: '$_activeStudents',
+                                  color: TaqwaColors.domeBlue,
+                                  explanation: _explainActive(),
+                                ),
+                              ]),
                               _buildCaption(
                                   'الثابت: لم يغب أكثر من ${_regularMaxMissed == 1 ? 'مرة واحدة' : '$_regularMaxMissed مرات'} '
                                   'خلال آخر $_windowWeeks أسابيع · '
@@ -333,40 +377,43 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                     ? 'لم يُسجَّل أي حضور في هذه الدورة بعد'
                                     : 'الحضور اليوم'),
                             // ── Row 2: Student Attendance ──
-                            Row(
-                              children: [
-                                _buildStatCard(
-                                    Icons.check_circle_outline,
-                                    'طلاب حاضرون',
-                                    '$_studentPresent',
-                                    const Color(0xFF27AE60)),
-                                const SizedBox(width: 10),
-                                _buildStatCard(
-                                    Icons.highlight_off,
-                                    _studentExcused > 0
-                                        ? 'طلاب غائبون (منهم $_studentExcused بعذر)'
-                                        : 'طلاب غائبون',
-                                    '$_studentAbsent',
-                                    Colors.red.shade600),
-                              ],
-                            ),
+                            StatTileGrid(tiles: [
+                              StatTile(
+                                icon: Icons.check_circle_outline,
+                                label: 'طلاب حاضرون',
+                                value: '$_studentPresent',
+                                color: const Color(0xFF27AE60),
+                                explanation: _explainStudentsPresent(),
+                              ),
+                              StatTile(
+                                icon: Icons.highlight_off,
+                                label: _studentExcused > 0
+                                    ? 'طلاب غائبون (منهم $_studentExcused بعذر)'
+                                    : 'طلاب غائبون',
+                                value: '$_studentAbsent',
+                                color: Colors.red.shade600,
+                                explanation: _explainStudentsAbsent(),
+                              ),
+                            ]),
                             const SizedBox(height: 10),
                             // ── Row 3: Instructor Attendance ──
-                            Row(
-                              children: [
-                                _buildStatCard(
-                                    Icons.person_pin_circle,
-                                    'معلمون حاضرون',
-                                    '$_instructorPresent',
-                                    const Color(0xFF2E86C1)),
-                                const SizedBox(width: 10),
-                                _buildStatCard(
-                                    Icons.person_off,
-                                    'معلمون غائبون',
-                                    '$_instructorAbsent',
-                                    const Color(0xFFE74C3C)),
-                              ],
-                            ),
+                            StatTileGrid(tiles: [
+                              StatTile(
+                                icon: Icons.person_pin_circle,
+                                label: 'معلمون حاضرون',
+                                value: '$_instructorPresent',
+                                color: const Color(0xFF2E86C1),
+                                explanation: _explainInstructorsPresence(present: true),
+                              ),
+                              StatTile(
+                                icon: Icons.person_off,
+                                label: 'معلمون غائبون',
+                                value: '$_instructorAbsent',
+                                color: const Color(0xFFE74C3C),
+                                explanation: _explainInstructorsPresence(present: false),
+                              ),
+                            ]),
+                            _buildCaption('اضغط على أي رقم لمعرفة ما يعنيه وكيف حُسب.'),
                           ],
                         ),
                 ),
@@ -417,6 +464,17 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         color: TaqwaColors.islamicGreen,
                         onTap: () =>
                             _navigate(const SupervisorAccountsScreen()),
+                      ),
+                      const SizedBox(height: 10),
+                      // What the server sends by itself at 9 pm and 11 pm:
+                      // see it before it goes, read what went, test a phone.
+                      _buildActionCard(
+                        icon: Icons.notifications_active_outlined,
+                        title: 'الإشعارات المسائية',
+                        subtitle: 'تذكير الأساتذة 9 مساءً وملخص المدير 11 مساءً: معاينة وتجربة',
+                        color: const Color(0xFFB9770E),
+                        onTap: () =>
+                            _navigate(const AdminEveningNotificationsScreen()),
                       ),
                     ],
                   ),
@@ -612,38 +670,116 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     );
   }
 
-  Widget _buildStatCard(
-      IconData icon, String label, String value, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-                color: color.withValues(alpha: 0.12),
-                blurRadius: 10,
-                offset: const Offset(0, 4)),
-          ],
+  // ── What each number means (opened by tapping it) ──────────────────────
+
+  /// «السبت 31/10», or «اليوم» on a server without the course overview.
+  String get _attendanceDayText =>
+      _sessionDay != null ? 'آخر يوم دوام (${_dayLabel(_sessionDay!)})' : 'اليوم';
+
+  StatExplanation _explainTotalStudents() {
+    return StatExplanation(
+      title: 'الطلاب',
+      points: [
+        'جميع الطلاب المسجّلين في التطبيق الآن، في كل الحلقات.',
+        'يشمل طلاب حلقة «عزل» المتوقفين مؤقتاً'
+            '${_frozenStudents > 0 ? ' (${studentsAr(_frozenStudents)})' : ''}، '
+            'ولا يشمل الطلاب المحذوفين.',
+        if (_hasOverview)
+          'المحسوبون في إحصائيات الدورة الحالية (دون «عزل»): ${studentsAr(_courseStudents)}.',
+      ],
+      actionLabel: 'إدارة الطلاب',
+      onAction: () => _navigate(const AdminManageStudentsScreen()),
+    );
+  }
+
+  StatExplanation _explainInstructors() {
+    return StatExplanation(
+      title: 'المعلمون',
+      points: const [
+        'جميع حسابات المعلمين في التطبيق، ولا يشمل الحسابات المحذوفة.',
+        'تدخل فيه حلقة «عزل» لأنها مسجّلة في التطبيق حلقةً لها حساب.',
+      ],
+      actionLabel: 'إدارة المعلمين',
+      onAction: () => _navigate(const AdminManageInstructorsScreen()),
+    );
+  }
+
+  StatExplanation _explainRegular() {
+    return StatExplanation(
+      title: 'الطلاب الثابتون',
+      points: regularRulePoints(windowWeeks: _windowWeeks, maxMissed: _regularMaxMissed),
+      note: 'من أصل ${studentsAr(_courseStudents)} في الدورة الحالية، ولا يدخل فيه طلاب «عزل».',
+    );
+  }
+
+  StatExplanation _explainActive() {
+    return StatExplanation(
+      title: 'الطلاب النشِطون',
+      points: [
+        ...activeRulePoints(
+          windowWeeks: _windowWeeks,
+          requiredDays: _meetingDays.requiredDays,
+          optionalDays: _meetingDays.optionalDays,
         ),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: 6),
-            Text(value,
-                style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: color)),
-            Text(label,
-                style: const TextStyle(
-                    fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
-                textAlign: TextAlign.center),
-          ],
-        ),
-      ),
+        'الثابتون منهم: ${studentsAr(_regularStudents)}، والمتذبذبون: ${studentsAr(_irregularStudents)}.',
+        'المنقطعون الآن: ${studentsAr(_inactiveStudents)}.',
+        if (_noDataStudents > 0)
+          'من لم تسجّل حلقته أي جلسة في هذه المدة لا يُحكم عليه بنشاط ولا انقطاع، وعددهم: ${studentsAr(_noDataStudents)}.',
+      ],
+      note: 'من أصل ${studentsAr(_courseStudents)} في الدورة الحالية، ولا يدخل فيه طلاب «عزل».',
+    );
+  }
+
+  StatExplanation _explainStudentsPresent() {
+    return StatExplanation(
+      title: 'طلاب حاضرون',
+      points: [
+        'الطلاب الذين سُجّلوا حاضرين في $_attendanceDayText.',
+        if (_studentLate > 0)
+          'المتأخرون منهم: ${studentsAr(_studentLate)}، والمتأخر يُحسب حاضراً.'
+        else
+          'المتأخر يُحسب حاضراً.',
+        if (_expectedStudents > 0) 'من أصل ${studentsAr(_expectedStudents)} في الدورة يومها.',
+        if (_studentUnmarked > 0)
+          'من لم تُسجَّل حالته لا يُحسب حاضراً ولا غائباً، وعددهم في ذلك اليوم: ${studentsAr(_studentUnmarked)}.',
+        if (_halaqasNotRecorded.isNotEmpty)
+          'حلقات لم تسجّل الحضور: ${_halaqasNotRecorded.join('، ')}.',
+      ],
+      note: _hasOverview
+          ? 'آخر يوم دوام: أقرب يوم دوام إلزامي سُجّل فيه حضور، وقد يكون اليوم نفسه.'
+          : null,
+    );
+  }
+
+  StatExplanation _explainStudentsAbsent() {
+    final unexcused = _studentAbsent - _studentExcused;
+    return StatExplanation(
+      title: 'طلاب غائبون',
+      points: [
+        'الطلاب الذين سُجّلوا غائبين في $_attendanceDayText.',
+        if (_studentExcused > 0)
+          'دون عذر: ${studentsAr(unexcused)} · بعذر: ${studentsAr(_studentExcused)}.'
+        else
+          'لا يوجد بينهم غائب بعذر.',
+        'الغائب بعذر لا تُخصم منه نقاط، ولا يُعدّ غيابه انقطاعاً.',
+        'الطالب الذي لم تُسجَّل حالته لا يُحسب غائباً.',
+      ],
+    );
+  }
+
+  StatExplanation _explainInstructorsPresence({required bool present}) {
+    return StatExplanation(
+      title: present ? 'معلمون حاضرون' : 'معلمون غائبون',
+      points: [
+        present
+            ? 'المعلمون الذين سُجّل حضورهم إلى المسجد في $_attendanceDayText.'
+            : 'المعلمون الذين سُجّل غيابهم عن المسجد في $_attendanceDayText.',
+        'هذا حضور المعلم نفسه كما سُجّل في «حضور المعلمين»، وليس تسجيله لحضور طلابه.',
+        if (_instructorUnrecorded > 0)
+          'من لم يُسجَّل حضوره بعد لا يدخل في أي من العددين، وعددهم: $_instructorUnrecorded.',
+      ],
+      actionLabel: 'حضور المعلمين',
+      onAction: () => _navigate(const AdminInstructorAttendanceScreen()),
     );
   }
 

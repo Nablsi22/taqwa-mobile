@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/taqwa_colors.dart';
 import '../../../../core/widgets/points_display.dart';
 import '../../../../core/extensions/points_formatting.dart';
+import '../../../../core/widgets/developer_credit.dart';
 
 class LeaderboardScreen extends StatelessWidget {
   final List<Map<String, dynamic>> leaderboard;
@@ -43,8 +44,10 @@ class LeaderboardScreen extends StatelessWidget {
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.all(16),
-                itemCount: leaderboard.length,
+                itemCount: leaderboard.length + 1,
                 itemBuilder: (context, index) {
+                  // The maker's signature, after the last name.
+                  if (index == leaderboard.length) return const DeveloperCredit();
                   final s = leaderboard[index];
                   final name = s['fullName'] ?? s['name'] ?? 'طالب';
                   final points = _toNum(s['totalPoints']);

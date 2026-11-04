@@ -18,6 +18,7 @@ import '../../../announcement/presentation/screens/announcement_list_screen.dart
 import '../../../quran_reader/presentation/screens/quran_surah_list_screen.dart';
 import 'leaderboard_screen.dart';
 import '../../../../core/widgets/taqwa_slogan_banner.dart';
+import '../../../../core/widgets/developer_credit.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen({super.key});
@@ -333,7 +334,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
                         _buildLeaderboardPreview(),
                         if (_recitationHistory.isNotEmpty) _buildRecitationSection(),
                         if (_pointsLog.isNotEmpty) _buildPointsSection(),
-                        const SizedBox(height: 40),
+                        // The maker's signature, at the very end of the page.
+                        const Center(child: DeveloperCredit(padding: EdgeInsets.fromLTRB(24, 36, 24, 28))),
                       ]),
                     ),
                   ),

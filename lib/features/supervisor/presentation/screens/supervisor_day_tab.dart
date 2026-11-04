@@ -8,6 +8,17 @@ import '../supervisor_ui.dart';
 import '../help/supervisor_help.dart';
 import 'supervisor_halaqa_screen.dart';
 
+/// A request from elsewhere in the director's app to show one day.
+///
+/// A new object for every request, so asking again for the day already on
+/// screen still reaches the tab.
+class DayRequest {
+  DayRequest(this.date);
+
+  /// YYYY-MM-DD.
+  final String date;
+}
+
 /// «الجلسة» — one meeting day across every حلقة.
 ///
 /// The arrows step through the course's own meeting days only — Saturday
@@ -22,9 +33,12 @@ import 'supervisor_halaqa_screen.dart';
 /// On an optional day nobody is ever counted absent, so absences are not
 /// shown at all — only who came.
 class SupervisorDayTab extends StatefulWidget {
-  const SupervisorDayTab({super.key, required this.api});
+  const SupervisorDayTab({super.key, required this.api, this.request});
 
   final SupervisorApi api;
+
+  /// Days asked for from «الرئيسية».
+  final ValueNotifier<DayRequest?>? request;
 
   @override
   State<SupervisorDayTab> createState() => _SupervisorDayTabState();
@@ -39,33 +53,59 @@ class _SupervisorDayTabState extends State<SupervisorDayTab> {
   /// null → let the server pick the last required session with records.
   String? _date;
 
+  /// Only the latest read may fill the screen: a slow earlier read must not
+  /// replace the day just asked for.
+  int _readSeq = 0;
+
   @override
   void initState() {
     super.initState();
+    widget.request?.addListener(_onRequest);
     _load();
   }
 
+  @override
+  void didUpdateWidget(SupervisorDayTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.request != widget.request) {
+      oldWidget.request?.removeListener(_onRequest);
+      widget.request?.addListener(_onRequest);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.request?.removeListener(_onRequest);
+    super.dispose();
+  }
+
+  void _onRequest() {
+    final date = widget.request?.value?.date;
+    if (date != null) _go(date);
+  }
+
   Future<void> _load() async {
+    final seq = ++_readSeq;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final d = await widget.api.getDay(date: _date);
-      if (!mounted) return;
+      if (!mounted || seq != _readSeq) return;
       setState(() {
         _day = d;
         _date = d.date ?? _date;
         _loading = false;
       });
     } on SupervisorUnavailable {
-      if (!mounted) return;
+      if (!mounted || seq != _readSeq) return;
       setState(() {
         _unavailable = true;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _readSeq) return;
       setState(() {
         _error = e.toString();
         _loading = false;

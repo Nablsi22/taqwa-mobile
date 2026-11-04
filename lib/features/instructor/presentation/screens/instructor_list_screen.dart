@@ -84,11 +84,14 @@ class _InstructorListScreenState extends State<InstructorListScreen> {
     if (confirmed != true || !mounted) return;
 
     try {
-      await _instructorApi.deleteInstructor(instructor.id);
+      final result = await _instructorApi.deleteInstructor(instructor.id);
       if (!mounted) return;
+      final message = result['message'] is String
+          ? result['message'] as String
+          : 'تم حذف المعلم بنجاح';
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم حذف المعلم بنجاح'),
+        SnackBar(
+          content: Text(message),
           backgroundColor: Colors.green,
         ),
       );

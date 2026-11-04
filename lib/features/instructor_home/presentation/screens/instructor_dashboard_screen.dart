@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/theme/taqwa_colors.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/utils/meeting_days.dart';
+import '../../../../core/widgets/developer_credit.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../auth/presentation/widgets/logout_dialog.dart';
 import '../../../attendance_stats/data/attendance_stats_api.dart';
@@ -604,8 +605,14 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
                                   childCount: _students.length,
                                 ),
                               ),
+                        // The maker's signature: the one place a teacher sees
+                        // it — his working screens carry none.
                         const SliverToBoxAdapter(
-                            child: SizedBox(height: 80)),
+                          child: DeveloperCredit(
+                            pinned: true,
+                            padding: EdgeInsets.fromLTRB(24, 32, 24, 48),
+                          ),
+                        ),
                       ],
                     ),
                   ),

@@ -4,45 +4,48 @@ import 'package:flutter/material.dart';
 // The look of «تسجيل بالنيابة».
 //
 // Recording somebody else's حلقة must never be mistaken for recording your
-// own, so this mode has its own colour and always carries a banner naming
-// the instructor it belongs to. The signal has to survive a glance at a
-// phone held in one hand in a crowded mosque:
+// own, so this mode has its own look and always carries a banner naming
+// the instructor it belongs to. It stays inside the app's own identity —
+// the navy of the dome and the gold of the minaret, the same night-blue and
+// champagne pairing as the director's welcome:
 //
-//   • own حلقة   TaqwaColors.domeBlue — a cool navy
-//   • by proxy   deep violet below — a different hue, not a shade of navy
+//   • own حلقة   TaqwaColors.domeBlue header, plain banner-less screens
+//   • by proxy   a deeper night-navy header, framed in gold, a gold-edged
+//                banner «تسجيل بالنيابة عن أ. فلان», brass accents, and a
+//                cool mist page behind the cards
 //
-// Violet is also the «غائب بعذر» pill colour, but at a very different
-// weight: that is a small light amethyst chip inside a card, this is the
-// whole header. Nothing else in the app uses a dark violet surface.
-//
-// The status colours inside the sheet (present / late / absent / excused)
-// are deliberately left alone: an instructor must read a status the same way
-// in both screens.
+// The gold is what tells the two apart at a glance; the banner says it in
+// words. The status colours inside the sheet (present / late / absent /
+// excused) are deliberately left alone: an instructor must read a status the
+// same way in both screens.
 // ═══════════════════════════════════════════════════════════════════════════
 
 class SubstituteColors {
   SubstituteColors._();
 
-  /// App bar and header of every by-proxy screen.
-  static const Color header = Color(0xFF4A235A);
+  /// App bar and header of every by-proxy screen: night navy, deeper than
+  /// TaqwaColors.domeBlue.
+  static const Color header = Color(0xFF1A3550);
 
-  /// Buttons and accents on that header.
-  static const Color accent = Color(0xFF6C3483);
+  /// Accents, ticks, checkboxes and notices: brass gold, dark enough for
+  /// white text (contrast ≈ 4.6 : 1).
+  static const Color accent = Color(0xFF8E711B);
 
-  /// Page background — a violet so pale it only tints the white.
-  static const Color surface = Color(0xFFF6F2F9);
+  /// Page background — a cool mist, so gold cards and orange warnings both
+  /// stand out on it.
+  static const Color surface = Color(0xFFF3F5F8);
 
-  /// Soft fill for a claimed («استلمتها») card.
-  static const Color claimedFill = Color(0xFFEDE3F3);
+  /// Soft fill for a claimed («استلمتها») card and the banner on a page.
+  static const Color claimedFill = Color(0xFFFAF2DA);
 
-  /// The same identity on a dark surface — the «حلقات أخرى» icon sits on
-  /// the navy dashboard header, where [header] itself would disappear.
-  static const Color onDark = Color(0xFFD7BDE2);
+  /// The identity on a dark surface: champagne gold — the «حلقات أخرى»
+  /// icon on the navy dashboard header, and the banner's frame.
+  static const Color onDark = Color(0xFFE8D49A);
 }
 
 /// «تسجيل بالنيابة عن أ. فلان» — the banner that rides along at the top of
 /// every by-proxy screen. [onSurface] places it on a light page rather than
-/// on the violet header.
+/// on the night-navy header.
 class SubstituteBanner extends StatelessWidget {
   const SubstituteBanner({
     super.key,
@@ -58,12 +61,13 @@ class SubstituteBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = onSurface ? SubstituteColors.header : Colors.white;
+    final mark = onSurface ? SubstituteColors.accent : SubstituteColors.onDark;
     final bg = onSurface
         ? SubstituteColors.claimedFill
-        : Colors.white.withValues(alpha: 0.16);
+        : Colors.white.withValues(alpha: 0.10);
     final border = onSurface
         ? SubstituteColors.accent.withValues(alpha: 0.35)
-        : Colors.white.withValues(alpha: 0.35);
+        : SubstituteColors.onDark.withValues(alpha: 0.60);
 
     return Container(
       width: double.infinity,
@@ -75,7 +79,7 @@ class SubstituteBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.swap_horiz_rounded, size: 20, color: fg),
+          Icon(Icons.swap_horiz_rounded, size: 20, color: mark),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -152,7 +156,7 @@ class SubstituteMode {
 /// «طلابك منها اليوم» — a one-line strip that says which of the حلقة's
 /// students this substitute is recording, with the way to change it.
 ///
-/// [onDark] places it on the violet header rather than on a white card.
+/// [onDark] places it on the night-navy header rather than on a white card.
 class SubstituteGroupStrip extends StatelessWidget {
   const SubstituteGroupStrip({
     super.key,

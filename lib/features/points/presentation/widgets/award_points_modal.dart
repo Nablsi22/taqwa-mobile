@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/theme/taqwa_colors.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/utils/record_date.dart';
+import '../../../../core/widgets/record_date_tile.dart';
 import '../../data/points_api.dart';
 
 /// Modal sheet that lets an instructor award (or deduct) points to a
@@ -63,6 +65,9 @@ class _AwardPointsModalState extends State<AwardPointsModal>
   String? _selectedRuleId;
   bool _customMode = false;
   bool _customIsEarn = true;
+
+  /// «تاريخ التسجيل» — today unless the instructor picks an earlier day.
+  DateTime _recordDate = RecordDate.today();
 
   @override
   void initState() {
@@ -188,6 +193,7 @@ class _AwardPointsModalState extends State<AwardPointsModal>
         await _pointsApi.awardManualPoints(
           studentId: widget.studentId,
           ruleId: _selectedRuleId,
+          date: _recordDate,
         );
       } else {
         final rawAmount =
@@ -204,6 +210,7 @@ class _AwardPointsModalState extends State<AwardPointsModal>
           studentId: widget.studentId,
           amount: signedAmount,
           reason: reason,
+          date: _recordDate,
         );
       }
 
@@ -268,6 +275,13 @@ class _AwardPointsModalState extends State<AwardPointsModal>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            RecordDateTile(
+                              date: _recordDate,
+                              enabled: !_isSaving,
+                              onChanged: (d) =>
+                                  setState(() => _recordDate = d),
+                            ),
+                            const SizedBox(height: 20),
                             if (_earnRules.isNotEmpty) ...[
                               _buildSectionLabel(
                                 'إضافة نقاط',

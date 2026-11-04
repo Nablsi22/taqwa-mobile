@@ -13,6 +13,7 @@ import '../../../terms/presentation/widgets/term_selector.dart';
 import '../../../attendance_stats/presentation/widgets/student_attendance_view.dart';
 import 'add_recitation_screen.dart';
 import '../../../points/presentation/widgets/award_points_modal.dart';
+import '../../../../core/widgets/developer_credit.dart';
 
 class InstructorStudentDetailScreen extends StatefulWidget {
   final String studentId;
@@ -635,6 +636,8 @@ class _InstructorStudentDetailScreenState
         _infoTile('هاتف 1', _studentInfo['phone1'] ?? '-', Icons.phone),
         _infoTile(
             'هاتف 2', _studentInfo['phone2'] ?? '-', Icons.phone_android),
+        // The maker's signature, at the end of every tab.
+        const DeveloperCredit(),
       ],
     );
   }
@@ -840,7 +843,7 @@ class _InstructorStudentDetailScreenState
             _hadithLegendDot(Colors.grey.shade200, 'غير محفوظ'),
           ],
         ),
-        const SizedBox(height: 24),
+        const DeveloperCredit(),
       ],
     );
   }
@@ -1237,8 +1240,9 @@ class _InstructorStudentDetailScreenState
 
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      itemCount: rows.length,
+      itemCount: rows.length + 1,
       itemBuilder: (context, index) {
+        if (index == rows.length) return const DeveloperCredit();
         final row = rows[index];
         if (row.type == 'course') {
           return CourseSectionHeader(section: row.section!, isFirst: index == 0);
@@ -1601,8 +1605,11 @@ class _InstructorStudentDetailScreenState
                 )
               : ListView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: _pointsLog.length,
+                  itemCount: _pointsLog.length + 1,
                   itemBuilder: (context, index) {
+                    if (index == _pointsLog.length) {
+                      return const DeveloperCredit();
+                    }
                     final log = _pointsLog[index];
                     final amount = (log['amount'] ?? 0).toDouble();
                     final isPositive = amount > 0;
@@ -1755,8 +1762,9 @@ class _InstructorStudentDetailScreenState
 
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: juzMap.length,
+      itemCount: juzMap.length + 1,
       itemBuilder: (context, index) {
+        if (index == juzMap.length) return const DeveloperCredit();
         final juzNumber = juzMap.keys.elementAt(index);
         final suras = juzMap[juzNumber]!;
 

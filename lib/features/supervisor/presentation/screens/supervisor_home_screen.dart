@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/taqwa_colors.dart';
+import '../../../../core/widgets/app_back_guard.dart';
 import '../../../auth/presentation/widgets/logout_dialog.dart';
 import '../../data/supervisor_api.dart';
 import '../help/supervisor_guide_screen.dart';
@@ -48,6 +49,9 @@ class _SupervisorHomeScreenState extends State<SupervisorHomeScreen> {
   final _api = SupervisorApi(ApiClient.instance);
   int _tab = 0;
 
+  /// «الرئيسية» asks «الجلسة» to show one day (a tile, a row of the daily list).
+  final _dayRequest = ValueNotifier<DayRequest?>(null);
+
   static const _titles = ['الرئيسية', 'الأساتذة', 'الجلسة', 'الطلاب'];
   static const _tabHelp = [HelpTopic.overview, HelpTopic.instructors, HelpTopic.day, HelpTopic.students];
 
@@ -57,6 +61,17 @@ class _SupervisorHomeScreenState extends State<SupervisorHomeScreen> {
     if (!widget.preview) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _greet());
     }
+  }
+
+  @override
+  void dispose() {
+    _dayRequest.dispose();
+    super.dispose();
+  }
+
+  void _openDay(String date) {
+    _dayRequest.value = DayRequest(date);
+    setState(() => _tab = 2);
   }
 
   /// The welcome on every sign-in; the introduction once per phone.
@@ -91,10 +106,17 @@ class _SupervisorHomeScreenState extends State<SupervisorHomeScreen> {
 
   void _confirmLogout() => confirmLogout(context);
 
+  /// «رجوع» on a tab other than «الرئيسية» goes to «الرئيسية» first.
+  bool _backToHomeTab() {
+    if (_tab == 0) return false;
+    setState(() => _tab = 0);
+    return true;
+  }
+
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
+    final screen = Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: TaqwaColors.background,
@@ -132,10 +154,11 @@ class _SupervisorHomeScreenState extends State<SupervisorHomeScreen> {
               api: _api,
               preview: widget.preview,
               onOpenTab: (i) => setState(() => _tab = i),
+              onOpenDay: _openDay,
               onOpenGuide: _openGuide,
             ),
             SupervisorInstructorsTab(api: _api),
-            SupervisorDayTab(api: _api),
+            SupervisorDayTab(api: _api, request: _dayRequest),
             SupervisorStudentsTab(api: _api),
           ],
         ),
@@ -170,5 +193,18 @@ class _SupervisorHomeScreenState extends State<SupervisorHomeScreen> {
         ),
       ),
     );
+
+    if (widget.preview) {
+      // Opened by the admin: «رجوع» brings the tabs home first, then
+      // closes the preview as any pushed screen.
+      return PopScope<Object?>(
+        canPop: _tab == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) setState(() => _tab = 0);
+        },
+        child: screen,
+      );
+    }
+    return AppBackGuard(onBack: _backToHomeTab, child: screen);
   }
 }

@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/record_date.dart';
 
 /// Response envelope for `GET /recitations/student/:id/history`.
 ///
@@ -336,13 +337,18 @@ class RecitationApi {
   // ─────────────────────────────────────────────────────────────
   // Nawawi 40 Hadith — record one recitation
   // ─────────────────────────────────────────────────────────────
+  ///
+  /// [date] is «تاريخ التسجيل»; null or today = now.
   Future<HadithRecitationResult> recordHadithRecitation({
     required String studentId,
     required int hadithNumber,
+    DateTime? date,
   }) async {
+    final day = RecordDate.apiValueOrNull(date);
     final response = await _client.post('/recitations/hadith', data: {
       'studentId': studentId,
       'hadithNumber': hadithNumber,
+      if (day != null) 'date': day,
     });
     return HadithRecitationResult.fromJson(
       Map<String, dynamic>.from(response.data as Map),

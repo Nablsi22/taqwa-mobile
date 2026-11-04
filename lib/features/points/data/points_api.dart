@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/record_date.dart';
 
 class PointsApi {
   final ApiClient _apiClient;
@@ -65,11 +66,14 @@ class PointsApi {
   /// Two mutually exclusive modes:
   ///   1. Pass [ruleId]            → rule-based award (amount locked)
   ///   2. Pass [amount] + [reason] → custom award (reason REQUIRED)
+  ///
+  /// [date] is «تاريخ التسجيل»; null or today = now.
   Future<Map<String, dynamic>> awardManualPoints({
     required String studentId,
     String? ruleId,
     int? amount,
     String? reason,
+    DateTime? date,
   }) async {
     if (ruleId == null && (amount == null || reason == null || reason.trim().isEmpty)) {
       throw 'يجب اختيار قاعدة أو إدخال نقاط مخصصة مع السبب';
@@ -86,6 +90,8 @@ class PointsApi {
         body['amount'] = amount;
         body['reason'] = reason!.trim();
       }
+      final day = RecordDate.apiValueOrNull(date);
+      if (day != null) body['date'] = day;
 
       final response =
           await _apiClient.dio.post('/points/manual', data: body);
@@ -103,6 +109,7 @@ class PointsApi {
     required int amount,
     String? rating,
     String? description,
+    DateTime? date,
   }) async {
     try {
       final body = <String, dynamic>{
@@ -114,6 +121,8 @@ class PointsApi {
       if (description != null && description.isNotEmpty) {
         body['description'] = description;
       }
+      final day = RecordDate.apiValueOrNull(date);
+      if (day != null) body['date'] = day;
 
       final response =
           await _apiClient.dio.post('/points/award', data: body);

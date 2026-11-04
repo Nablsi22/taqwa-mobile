@@ -29,7 +29,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   SubstituteMode? get _substitute => widget.substitute;
   bool get _byProxy => _substitute != null;
 
-  /// Navy for your own حلقة, violet when recording for someone else.
+  /// Navy for your own حلقة, night navy and gold when recording for someone else.
   Color get _accent =>
       _byProxy ? SubstituteColors.header : TaqwaColors.domeBlue;
 
