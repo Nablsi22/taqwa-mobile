@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
@@ -15,14 +16,18 @@ class AuthRepository {
   })  : _apiClient = apiClient,
         _storage = storage;
 
-  /// Login and store tokens
+  /// Login and store tokens.
+  ///
+  /// Web: the server answers with the access token only and puts the
+  /// refresh token in an HttpOnly cookie, so nothing long-lived is ever
+  /// within reach of the page's scripts.
   Future<UserModel> login({
     required String username,
     required String password,
   }) async {
     try {
       final response = await _apiClient.post(
-        ApiConstants.login,
+        kIsWeb ? ApiConstants.webLogin : ApiConstants.login,
         data: {
           'username': username,
           'password': password,
@@ -31,9 +36,8 @@ class AuthRepository {
 
       final authResponse = AuthResponseModel.fromJson(response.data);
 
-      // Save tokens securely
       await _storage.saveAccessToken(authResponse.accessToken);
-      if (authResponse.refreshToken != null) {
+      if (!kIsWeb && authResponse.refreshToken != null) {
         await _storage.saveRefreshToken(authResponse.refreshToken!);
       }
 
@@ -54,8 +58,23 @@ class AuthRepository {
     }
   }
 
-  /// Check if user has a valid saved session
+  /// Check if user has a valid saved session.
+  ///
+  /// Web: the page starts with no token in memory; the HttpOnly cookie, if
+  /// the browser still has one, is exchanged for a fresh access token.
   Future<UserModel?> tryAutoLogin() async {
+    if (kIsWeb) {
+      try {
+        final response = await _apiClient.post(ApiConstants.webRefresh);
+        final token = response.data['accessToken'];
+        if (token is! String || token.isEmpty) return null;
+        await _storage.saveAccessToken(token);
+      } catch (_) {
+        await _storage.clearTokens();
+        return null; // no session, or it expired: show the sign-in screen
+      }
+    }
+
     final token = await _storage.getAccessToken();
     if (token == null) return null;
 
@@ -69,6 +88,15 @@ class AuthRepository {
 
   /// Logout
   Future<void> logout() async {
+    if (kIsWeb) {
+      try {
+        // Only the server can delete an HttpOnly cookie.
+        await _apiClient.post(ApiConstants.webLogout);
+      } catch (_) {
+        // Offline: the memory token is still dropped below, and the cookie
+        // ends by itself (WEB_REFRESH_TTL / WEB_SESSION_MAX on the server).
+      }
+    }
     await _storage.clearTokens();
   }
 

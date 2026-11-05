@@ -1,7 +1,9 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../network/api_client.dart';
+import '../web/web_bridge.dart';
 
 /// Background message handler — must be a top-level function
 @pragma('vm:entry-point')
@@ -15,43 +17,70 @@ class NotificationService {
   static NotificationService get instance => _instance;
   NotificationService._();
 
-  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   String? _fcmToken;
   bool _initialized = false;
 
   String? get fcmToken => _fcmToken;
 
-  /// Initialize Firebase and set up notification handling
+  /// Firebase may be absent: on the web it is optional (no FIREBASE_WEB_CONFIG
+  /// on the server, or the SDK could not load), and the app must work
+  /// without push rather than fail at the first FirebaseMessaging call.
+  bool get isAvailable => Firebase.apps.isNotEmpty;
+
+  FirebaseMessaging get _messaging => FirebaseMessaging.instance;
+
+  /// The web push key (Firebase Console → Cloud Messaging → Web Push
+  /// certificates), delivered by /firebase-config.js.
+  String? get _vapidKey => WebBridge.firebaseConfig()?['vapidKey'];
+
+  /// Web: true when this browser could receive notifications once the user
+  /// allows them (on iPhone, only after "Add to Home Screen").
+  bool get canAskOnWeb =>
+      kIsWeb &&
+      isAvailable &&
+      _vapidKey != null &&
+      WebBridge.supportsPush &&
+      WebBridge.notificationPermission == 'default';
+
+  /// Initialize Firebase and set up notification handling.
+  ///
+  /// Phones ask for permission here. The web never does: Safari only allows
+  /// the question as the direct result of a tap, so the web asks from the
+  /// «تفعيل الإشعارات» button ([requestWebPermission]) and here only picks
+  /// up a permission already given.
   Future<void> initialize() async {
-    if (_initialized) return;
+    if (_initialized || !isAvailable) return;
 
     try {
-      // Request permission (iOS will show a dialog, Android auto-grants)
-      final settings = await _messaging.requestPermission(
-        alert: true,
-        announcement: false,
-        badge: true,
-        carPlay: false,
-        criticalAlert: false,
-        provisional: false,
-        sound: true,
-      );
+      if (kIsWeb) {
+        if (WebBridge.notificationPermission != 'granted') return;
+      } else {
+        // Request permission (iOS will show a dialog, Android auto-grants)
+        final settings = await _messaging.requestPermission(
+          alert: true,
+          announcement: false,
+          badge: true,
+          carPlay: false,
+          criticalAlert: false,
+          provisional: false,
+          sound: true,
+        );
 
-      debugPrint('Notification permission: ${settings.authorizationStatus}');
+        debugPrint('Notification permission: ${settings.authorizationStatus}');
 
-      if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        debugPrint('User denied notification permission');
-        return;
+        if (settings.authorizationStatus == AuthorizationStatus.denied) {
+          debugPrint('User denied notification permission');
+          return;
+        }
       }
 
       // Get FCM token
-      _fcmToken = await _messaging.getToken();
-      debugPrint('FCM Token: $_fcmToken');
+      _fcmToken = await _currentToken();
+      debugPrint('FCM token received: ${_fcmToken != null}');
 
-      // Listen for token refresh
+      // Listen for token refresh (a no-op stream on the web)
       _messaging.onTokenRefresh.listen((newToken) {
         _fcmToken = newToken;
-        debugPrint('FCM Token refreshed: $newToken');
         _sendTokenToServer(newToken);
       });
 
@@ -80,11 +109,45 @@ class NotificationService {
     }
   }
 
+  /// Web only, and only from a tap: asks the browser for permission, then
+  /// registers this browser with the server. True when notifications are on.
+  Future<bool> requestWebPermission() async {
+    if (!kIsWeb || !isAvailable || _vapidKey == null) return false;
+    try {
+      final settings = await _messaging.requestPermission();
+      if (settings.authorizationStatus != AuthorizationStatus.authorized) {
+        return false;
+      }
+      await initialize();
+      await registerTokenWithServer();
+      return _fcmToken != null;
+    } catch (e) {
+      debugPrint('Web notification permission failed: $e');
+      return false;
+    }
+  }
+
+  /// The device token. On the web it is fetched only once permission is
+  /// granted — getToken() would otherwise pop the permission question itself.
+  Future<String?> _currentToken() async {
+    if (!kIsWeb) return _messaging.getToken();
+    if (WebBridge.notificationPermission != 'granted') return null;
+    final vapidKey = _vapidKey;
+    if (vapidKey == null) return null;
+    return _messaging.getToken(vapidKey: vapidKey);
+  }
+
   /// Register FCM token with the backend after login
   Future<void> registerTokenWithServer() async {
-    if (_fcmToken == null || _fcmToken!.isEmpty) {
-      // Try to get token again
-      _fcmToken = await _messaging.getToken();
+    if (!isAvailable) return;
+    try {
+      if (_fcmToken == null || _fcmToken!.isEmpty) {
+        // Try to get token again
+        _fcmToken = await _currentToken();
+      }
+    } catch (e) {
+      debugPrint('FCM token unavailable: $e');
+      return;
     }
 
     if (_fcmToken == null) return;

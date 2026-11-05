@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/theme/taqwa_colors.dart';
@@ -380,11 +381,15 @@ class _MushafPage extends StatelessWidget {
           fit: BoxFit.contain,
           width: double.infinity,
           height: double.infinity,
-          httpHeaders: const {
-            'User-Agent':
-                'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
-            'Accept': 'image/png,image/*,*/*',
-          },
+          // A browser sets its own User-Agent (and refuses scripts that try);
+          // on the web the page comes from our own server anyway.
+          httpHeaders: kIsWeb
+              ? null
+              : const {
+                  'User-Agent':
+                      'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+                  'Accept': 'image/png,image/*,*/*',
+                },
           // Loading indicator with progress
           progressIndicatorBuilder: (context, url, progress) => Center(
             child: Directionality(

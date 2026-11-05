@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +8,8 @@ import 'core/network/api_client.dart';
 import 'core/storage/secure_storage_service.dart';
 import 'core/widgets/app_back_guard.dart';
 import 'core/widgets/system_nav_guard.dart';
+import 'core/web/web_app_shell.dart';
+import 'core/web/web_bridge.dart';
 import 'features/auth/data/repositories/auth_repository.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/terms/presentation/providers/term_provider.dart';
@@ -30,8 +33,7 @@ void main() async {
   if (const bool.fromEnvironment('dart.vm.product')) {
     debugPrint = (String? message, {int? wrapWidth}) {};
   }
-  await Firebase.initializeApp();
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  await _initializeFirebase();
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -61,6 +63,45 @@ void main() async {
       child: const TaqwaApp(),
     ),
   );
+}
+
+/// Firebase carries push notifications only, so the app must start without
+/// it. Phones: the bundled google-services files. Web: the settings served
+/// by /firebase-config.js, and the JS SDK preloaded by web/firebase-init.js
+/// (FlutterFire would otherwise inject an inline script, which the page's
+/// Content-Security-Policy refuses).
+Future<void> _initializeFirebase() async {
+  try {
+    if (!kIsWeb) {
+      await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+      return;
+    }
+
+    await WebBridge.firebaseReady();
+    final config = WebBridge.firebaseConfig();
+    if (config == null || !WebBridge.firebaseSdkLoaded) return;
+
+    final apiKey = config['apiKey'];
+    final appId = config['appId'];
+    final senderId = config['messagingSenderId'];
+    final projectId = config['projectId'];
+    if (apiKey == null || appId == null || senderId == null || projectId == null) {
+      return;
+    }
+    await Firebase.initializeApp(
+      options: FirebaseOptions(
+        apiKey: apiKey,
+        appId: appId,
+        messagingSenderId: senderId,
+        projectId: projectId,
+        authDomain: config['authDomain'],
+        storageBucket: config['storageBucket'],
+      ),
+    );
+  } catch (e) {
+    debugPrint('Firebase unavailable — push notifications off: $e');
+  }
 }
 
 class TaqwaApp extends StatefulWidget {
@@ -142,8 +183,11 @@ class _TaqwaAppState extends State<TaqwaApp> {
       debugShowCheckedModeBanner: false,
       // Lifts every screen, dialog and bottom sheet above the phone's own
       // navigation bar (Android 15+ draws apps edge to edge).
-      builder: (context, child) =>
-          SystemNavGuard(child: child ?? const SizedBox.shrink()),
+      // On the web, WebAppShell adds the one-line «install / enable
+      // notifications» banner; on phones it is just `child`.
+      builder: (context, child) => SystemNavGuard(
+        child: WebAppShell(child: child ?? const SizedBox.shrink()),
+      ),
       theme: TaqwaTheme.light,
       locale: const Locale('ar'),
       localizationsDelegates: const [

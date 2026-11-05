@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -21,6 +22,9 @@ import '../theme/taqwa_colors.dart';
 ///
 /// iOS has no back button; there the guard only keeps the home screen from
 /// being swiped away, which a root screen never is anyway.
+///
+/// Web: the browser's back gesture on a home screen simply stays there —
+/// there is no "app in the background" to leave to, so no hint is shown.
 ///
 /// Ref: https://api.flutter.dev/flutter/widgets/PopScope-class.html
 class AppBackGuard extends StatefulWidget {
@@ -50,6 +54,7 @@ class _AppBackGuardState extends State<AppBackGuard> {
       _firstPress = null;
       return;
     }
+    if (kIsWeb) return;
 
     final messenger = ScaffoldMessenger.maybeOf(context);
     final now = DateTime.now();
@@ -80,7 +85,7 @@ class _AppBackGuardState extends State<AppBackGuard> {
 
   /// Like the home key: the app keeps running and keeps its screen.
   static Future<void> _leaveToBackground(TargetPlatform platform) async {
-    if (platform != TargetPlatform.android) return;
+    if (kIsWeb || platform != TargetPlatform.android) return;
     try {
       final moved = await _channel.invokeMethod<bool>('moveToBackground');
       if (moved ?? false) return;
