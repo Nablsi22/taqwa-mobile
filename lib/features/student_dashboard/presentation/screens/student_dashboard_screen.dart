@@ -36,6 +36,7 @@ import '../../../student_hub/presentation/screens/tasbih_screen.dart';
 import '../../../student_hub/presentation/widgets/brothers_tab.dart';
 import '../../../student_hub/presentation/widgets/hub_cards.dart';
 import '../../../student_hub/presentation/widgets/hub_ui.dart';
+import '../../../student_hub/presentation/widgets/occasion_banner.dart';
 import '../../../student_hub/presentation/widgets/sky_header.dart';
 import 'leaderboard_screen.dart';
 
@@ -642,6 +643,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
             offset: const Offset(0, -20),
             child: Reveal(child: PrayerStrip(calendar: _calendar, onTap: _openCalendar)),
           ),
+          if (hub?.occasion != null)
+            Reveal(child: OccasionBanner(occasion: hub!.occasion!)),
           UpdateBanner(update: hub?.update),
           Reveal(index: 1, child: RamadanCard(calendar: _calendar)),
           if (hub?.challenge != null)

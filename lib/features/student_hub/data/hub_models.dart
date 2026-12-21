@@ -415,6 +415,46 @@ class HubUpdate {
   }
 }
 
+/// Today's greeting and decorations (`home.occasion`), set by the admin.
+class HubOccasion {
+  const HubOccasion({
+    required this.id,
+    required this.decor,
+    required this.palette,
+    required this.title,
+    this.message,
+    this.imageVersion,
+  });
+
+  final String id;
+
+  /// RAMADAN · EID · STARS · CELEBRATION · HIJRI_YEAR · NONE
+  final String decor;
+
+  /// NIGHT · GOLD · EMERALD · ROSE · VIOLET · SKY
+  final String palette;
+  final String title;
+  final String? message;
+  final int? imageVersion;
+
+  static HubOccasion? fromJson(dynamic v) {
+    if (v is! Map) return null;
+    final j = Map<String, dynamic>.from(v);
+    final title = _text(j['title']).trim();
+    if (title.isEmpty) return null;
+    final message = j['message']?.toString().trim();
+    final img = _intOrNull(j['imageVersion']);
+    return HubOccasion(
+      id: _text(j['id']),
+      decor: _text(j['decor'], 'NONE'),
+      palette: _text(j['palette'], 'NIGHT'),
+      title: title,
+      message: (message == null || message.isEmpty) ? null : message,
+      imageVersion: (img == null || img <= 0) ? null : img,
+    );
+  }
+}
+
 /// `GET /hub/home` — the student's page in one request.
 class HubHome {
   const HubHome({
@@ -426,6 +466,7 @@ class HubHome {
     required this.fajr,
     required this.quiz,
     required this.update,
+    this.occasion,
   });
 
   final String day;
@@ -436,6 +477,7 @@ class HubHome {
   final HubFajrToday? fajr;
   final HubQuizBoard? quiz;
   final HubUpdate? update;
+  final HubOccasion? occasion;
 
   HubHome copyWith({
     int? onlineCount,
@@ -453,6 +495,7 @@ class HubHome {
         fajr: fajr,
         quiz: quiz ?? this.quiz,
         update: update,
+        occasion: occasion,
       );
 
   factory HubHome.fromJson(Map<String, dynamic> j) => HubHome(
@@ -464,6 +507,7 @@ class HubHome {
         fajr: HubFajrToday.fromJson(j['fajr']),
         quiz: HubQuizBoard.fromJson(j['quiz']),
         update: HubUpdate.fromJson(j['update']),
+        occasion: HubOccasion.fromJson(j['occasion']),
       );
 }
 

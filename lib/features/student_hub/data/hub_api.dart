@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import '../../../core/network/api_client.dart';
 import 'hub_models.dart';
@@ -101,6 +104,36 @@ class HubApi {
 
   Future<HubFajrToday?> fajrToday() async =>
       HubFajrToday.fromJson(await _call(() => _client.get('/hub/fajr-today')));
+
+  // ── «المناسبات» ──
+
+  /// Pictures already fetched, by `id@version`.
+  static final Map<String, Uint8List> _images = {};
+
+  /// An occasion's picture; cached for as long as the app runs.
+  Future<Uint8List> occasionImage(String id, int version) async {
+    final key = '$id@$version';
+    final hit = _images[key];
+    if (hit != null) return hit;
+    final b = await _call(() => _client.get('/hub/occasions/$id/image'));
+    final bytes = base64Decode((b['data'] ?? '').toString());
+    _images[key] = bytes;
+    return bytes;
+  }
+
+  /// Admin: `{occasions, today, hijri, activeId}`.
+  Future<Map<String, dynamic>> occasions() =>
+      _call(() => _client.get('/hub/occasions'));
+
+  Future<Map<String, dynamic>> saveOccasions(List<Map<String, dynamic>> list) =>
+      _call(() => _client.put('/hub/occasions', data: {'occasions': list}));
+
+  Future<Map<String, dynamic>> setOccasionImage(String id, Uint8List bytes) =>
+      _call(() => _client.put('/hub/occasions/$id/image',
+          data: {'data': base64Encode(bytes)}));
+
+  Future<Map<String, dynamic>> clearOccasionImage(String id) =>
+      _call(() => _client.delete('/hub/occasions/$id/image'));
 
   // ── Admin ──
 
