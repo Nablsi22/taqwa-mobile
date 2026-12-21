@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../auth/domain/enums/user_role.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../student_hub/data/dhikr_reporter.dart';
+import '../widgets/tasbih_counter.dart';
 import '../../../../core/theme/taqwa_colors.dart';
 import '../../../azkar/data/azkar_data.dart';
 import 'azkar_reader_screen.dart';
@@ -135,7 +140,29 @@ class AzkarHomeScreen extends StatelessWidget {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
-                child: _QuickTasbihWidget(),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  // A student's tasbih also counts toward «ورد المسجد».
+                  child: TasbihCounter(
+                    onCount: Provider.of<AuthProvider>(context, listen: false)
+                                .user
+                                ?.role ==
+                            UserRole.student
+                        ? DhikrReporter.instance.add
+                        : null,
+                  ),
+                ),
               ),
             ),
             // The maker's signature, at the very end of the page.
@@ -348,188 +375,6 @@ class AzkarHomeScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _QuickTasbihWidget extends StatefulWidget {
-  @override
-  State<_QuickTasbihWidget> createState() => _QuickTasbihWidgetState();
-}
-
-class _QuickTasbihWidgetState extends State<_QuickTasbihWidget>
-    with SingleTickerProviderStateMixin {
-  int _count = 0;
-  int _selectedIndex = 0;
-  late AnimationController _pulseController;
-  late Animation<double> _pulseAnimation;
-
-  final _tasbihOptions = [
-    'سُبْحَانَ اللَّهِ',
-    'الْحَمْدُ لِلَّهِ',
-    'اللَّهُ أَكْبَرُ',
-    'لَا إِلَهَ إِلَّا اللَّهُ',
-    'أَسْتَغْفِرُ اللَّهَ',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(
-      duration: const Duration(milliseconds: 150),
-      vsync: this,
-    );
-    _pulseAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _pulseController.dispose();
-    super.dispose();
-  }
-
-  void _increment() {
-    _pulseController.forward().then((_) => _pulseController.reverse());
-    setState(() => _count++);
-  }
-
-  void _reset() {
-    setState(() => _count = 0);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          SizedBox(
-            height: 38,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              reverse: true,
-              itemCount: _tasbihOptions.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final isSelected = index == _selectedIndex;
-                return GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _selectedIndex = index;
-                      _count = 0;
-                    });
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? TaqwaColors.domeBlue
-                          : const Color(0xFFF0F2F5),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      _tasbihOptions[index],
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 13,
-                        fontWeight:
-                            isSelected ? FontWeight.bold : FontWeight.w500,
-                        color: isSelected ? Colors.white : Colors.grey.shade700,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            '$_count',
-            style: const TextStyle(
-              fontFamily: 'Cairo',
-              fontSize: 52,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1B4F72),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _tasbihOptions[_selectedIndex],
-            style: const TextStyle(
-              fontFamily: 'Cairo',
-              fontSize: 18,
-              color: Color(0xFF34495E),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              GestureDetector(
-                onTap: _reset,
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0F2F5),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    Icons.refresh_rounded,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              ScaleTransition(
-                scale: _pulseAnimation,
-                child: GestureDetector(
-                  onTap: _increment,
-                  child: Container(
-                    width: 88,
-                    height: 88,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF1B4F72), Color(0xFF2E86C1)],
-                      ),
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                          color: TaqwaColors.domeBlue.withValues(alpha: 0.35),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.touch_app_rounded,
-                      color: Colors.white,
-                      size: 36,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

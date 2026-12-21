@@ -218,7 +218,8 @@ class _TaqwaAppState extends State<TaqwaApp> {
             case UserRole.instructor:
               return const AppBackGuard(child: InstructorDashboardScreen());
             case UserRole.student:
-              return const AppBackGuard(child: StudentDashboardScreen());
+              // Guards itself: its tabs come back to «يومي» first.
+              return const StudentDashboardScreen();
             case UserRole.supervisor:
               // Guards itself: its tabs come back to «الرئيسية» first.
               return const SupervisorHomeScreen();

@@ -21,6 +21,7 @@ import '../../../../core/utils/meeting_days.dart';
 import '../../../attendance_stats/presentation/attendance_explain.dart';
 import '../../../attendance_stats/presentation/attendance_ui.dart' show studentsAr;
 import 'admin_credentials_screen.dart';
+import '../../../student_hub/presentation/screens/hub_settings_screen.dart';
 import '../../../terms/presentation/screens/admin_terms_screen.dart';
 
 class AdminHomeScreen extends StatefulWidget {
@@ -599,6 +600,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         ),
                       ),
                     ],
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: _buildActionCard(
+                    icon: Icons.calendar_month_rounded,
+                    title: 'التقويم ومواقيت الصلاة',
+                    subtitle:
+                        'بداية الشهر الهجري في سوريا، تعديل المواقيت، ورد المسجد وتحديث التطبيق',
+                    color: const Color(0xFF1B4F72),
+                    onTap: () => _navigate(const HubSettingsScreen()),
                   ),
                 ),
               ),

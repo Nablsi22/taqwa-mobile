@@ -16,6 +16,8 @@ import '../../../attendance/presentation/providers/attendance_provider.dart';
 import '../../../attendance/presentation/screens/attendance_screen.dart';
 import '../../../substitute/presentation/screens/other_halaqas_screen.dart';
 import '../../../substitute/presentation/substitute_ui.dart';
+import '../../../fajr/presentation/screens/fajr_knights_screen.dart';
+import '../../../fajr/presentation/widgets/fajr_ui.dart';
 import '../widgets/last_session_card.dart';
 import 'halaqa_attendance_screen.dart';
 import 'instructor_student_detail_screen.dart';
@@ -282,6 +284,15 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
     ).then((_) => _loadDashboard());
   }
 
+  /// «فرسان الفجر». Points land in the active course whichever course is
+  /// being viewed, so the roster is reloaded on return.
+  void _navigateToFajrKnights() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const FajrKnightsScreen()),
+    ).then((_) => _loadDashboard());
+  }
+
   void _navigateToMaqraa() {
     if (_students.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -524,6 +535,10 @@ class _InstructorDashboardScreenState extends State<InstructorDashboardScreen> {
                                     ],
                                   ),
                                 ],
+                                // «فرسان الفجر» — Fajr attendance for any
+                                // student of any حلقة, every day of the week.
+                                const SizedBox(height: 10),
+                                FajrKnightsButton(onTap: _navigateToFajrKnights),
                               ],
                             ),
                           ),

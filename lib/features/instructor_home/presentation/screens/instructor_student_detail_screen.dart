@@ -14,6 +14,7 @@ import '../../../attendance_stats/presentation/widgets/student_attendance_view.d
 import 'add_recitation_screen.dart';
 import '../../../points/presentation/widgets/award_points_modal.dart';
 import '../../../../core/widgets/developer_credit.dart';
+import '../../../fajr/presentation/widgets/fajr_history_view.dart';
 
 class InstructorStudentDetailScreen extends StatefulWidget {
   final String studentId;
@@ -27,6 +28,9 @@ class InstructorStudentDetailScreen extends StatefulWidget {
 
   /// Index of «التسميع» among the tabs.
   static const int recitationTab = 2;
+
+  /// «الفجر» — the student's «فرسان الفجر» record.
+  static const int fajrTab = 6;
 
   /// The course director's view: the same page, with nothing to add or
   /// change — no «تسميع جديد», no «إضافة نقاط».
@@ -80,8 +84,8 @@ class _InstructorStudentDetailScreenState
   @override
   void initState() {
     super.initState();
-    // 6 tabs: معلومات / الحضور / التسميع / النقاط / الحفظ / الأربعين
-    const tabCount = 6;
+    // 7 tabs: معلومات / الحضور / التسميع / النقاط / الحفظ / الأربعين / الفجر
+    const tabCount = 7;
     final initial = widget.initialTab;
     _tabController = TabController(
       length: tabCount,
@@ -354,6 +358,7 @@ class _InstructorStudentDetailScreenState
                               Tab(text: 'النقاط'),
                               Tab(text: 'الحفظ'),
                               Tab(text: 'الأربعين'),
+                              Tab(text: 'الفجر'),
                             ],
                           ),
                         ),
@@ -373,6 +378,11 @@ class _InstructorStudentDetailScreenState
                         _buildPointsTab(),
                         _buildProgressTab(),
                         _buildHadithTab(),
+                        // «فرسان الفجر» — every Fajr he attended.
+                        FajrHistoryView(
+                          studentId: widget.studentId,
+                          footer: const DeveloperCredit(),
+                        ),
                       ],
                     ),
                   ),
@@ -383,11 +393,13 @@ class _InstructorStudentDetailScreenState
             final index = _tabController.index;
             final isPointsTab = index == 3;
             final isHadithTab = index == 5;
+            final isFajrTab = index == InstructorStudentDetailScreen.fajrTab;
 
-            // No FAB on the attendance view or the Nawawi map — both are
-            // read-only overviews.
+            // No FAB on the attendance view, the Nawawi map or the Fajr
+            // record — all read-only overviews.
             if (index == InstructorStudentDetailScreen.attendanceTab ||
-                isHadithTab) {
+                isHadithTab ||
+                isFajrTab) {
               return const SizedBox.shrink();
             }
 
