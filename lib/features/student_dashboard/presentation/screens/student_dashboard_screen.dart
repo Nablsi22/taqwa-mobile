@@ -10,7 +10,6 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/widgets/app_back_guard.dart';
 import '../../../../core/widgets/developer_credit.dart';
 import '../../../../core/widgets/points_display.dart';
-import '../../../../core/widgets/taqwa_slogan_banner.dart';
 import '../../../announcement/presentation/screens/announcement_list_screen.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../auth/presentation/widgets/logout_dialog.dart';
@@ -622,8 +621,14 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
   // TAB 1 — «يومي»
   // ═══════════════════════════════════════════════════════
 
+  /// «يومي», top to bottom by how often a student needs it:
+  ///   the motto, greeting and date (sky) → the next prayer and today's times
+  ///   → the six shortcuts → the day's occasion → today's tasks → Ramadan
+  ///   → the mosque's activities → announcements.
   Widget _todayTab() {
     final hub = _hub;
+    final hasHomework = _homework['homework'] != null;
+    final hasTasks = hasHomework || hub?.challenge != null;
     return RefreshIndicator(
       color: HubColors.dome,
       onRefresh: _refreshAll,
@@ -639,37 +644,54 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
             onRefresh: _refreshAll,
             onOpenCalendar: _openCalendar,
           ),
+          // Rides up over the sky's lower edge; the space it leaves behind
+          // is the gap above the shortcuts.
           Transform.translate(
-            offset: const Offset(0, -20),
-            child: Reveal(child: PrayerStrip(calendar: _calendar, onTap: _openCalendar)),
-          ),
-          if (hub?.occasion != null)
-            Reveal(child: OccasionBanner(occasion: hub!.occasion!)),
-          UpdateBanner(update: hub?.update),
-          Reveal(index: 1, child: RamadanCard(calendar: _calendar)),
-          if (hub?.challenge != null)
-            Reveal(
-              index: 2,
-              child: ChallengeCard(
-                challenge: hub!.challenge!,
-                onToggle: _toggleChallenge,
-                onAction: _challengeAction,
+            offset: const Offset(0, -_panelOverlap),
+            child: Reveal(
+              child: PrayerPanel(
+                calendar: _calendar,
+                failed: _calendarFailed,
+                onTap: _openCalendar,
               ),
             ),
-          if (_homework['homework'] != null) Reveal(index: 3, child: _buildHomeworkCard()),
-          Reveal(index: 3, child: _quickGrid()),
-          if (hub != null) Reveal(index: 4, child: QuizCard(board: hub.quiz, onOpen: _openQuiz)),
-          if (hub?.dhikr != null)
-            Reveal(index: 5, child: DhikrCard(initial: hub!.dhikr, onOpen: _openTasbih)),
-          if (_announcements.isNotEmpty) Reveal(index: 6, child: _buildAnnouncementsSection()),
-          const SizedBox(height: 6),
-          const TaqwaSloganBanner(),
+          ),
+          Reveal(index: 1, child: _quickGrid()),
+          if (hub?.occasion != null)
+            Reveal(index: 2, child: OccasionBanner(occasion: hub!.occasion!)),
+          UpdateBanner(update: hub?.update),
+          if (hasTasks) ...[
+            const HubSectionTitle('مهامّي اليوم',
+                icon: Icons.task_alt_rounded, color: HubColors.goldDeep),
+            if (hasHomework) Reveal(index: 3, child: _buildHomeworkCard()),
+            if (hub?.challenge != null)
+              Reveal(
+                index: 3,
+                child: ChallengeCard(
+                  challenge: hub!.challenge!,
+                  onToggle: _toggleChallenge,
+                  onAction: _challengeAction,
+                ),
+              ),
+          ],
+          Reveal(index: 4, child: RamadanCard(calendar: _calendar)),
+          if (hub != null) ...[
+            const HubSectionTitle('أنشطة المسجد',
+                icon: Icons.local_activity_rounded, color: HubColors.emerald),
+            Reveal(index: 5, child: QuizCard(board: hub.quiz, onOpen: _openQuiz)),
+            if (hub.dhikr != null)
+              Reveal(index: 6, child: DhikrCard(initial: hub.dhikr, onOpen: _openTasbih)),
+          ],
+          if (_announcements.isNotEmpty) Reveal(index: 7, child: _buildAnnouncementsSection()),
           // The maker's signature, at the very end of the page.
-          const Center(child: DeveloperCredit(padding: EdgeInsets.fromLTRB(24, 28, 24, 24))),
+          const Center(child: DeveloperCredit(padding: EdgeInsets.fromLTRB(24, 20, 24, 24))),
         ],
       ),
     );
   }
+
+  /// How far the prayer panel rides up over the sky.
+  static const double _panelOverlap = 26;
 
   Widget _quickGrid() {
     final items = <_QuickItem>[
@@ -685,14 +707,14 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
           () => _push(const AnnouncementListScreen()), dot: _hasNewAnnouncements),
     ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
       child: GridView.count(
         crossAxisCount: 3,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        childAspectRatio: 1.15,
+        childAspectRatio: 1.25,
         children: [for (final it in items) _quickTile(it)],
       ),
     );
@@ -718,13 +740,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
                 clipBehavior: Clip.none,
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: it.color.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(it.icon, color: it.color, size: 24),
+                    child: Icon(it.icon, color: it.color, size: 22),
                   ),
                   if (it.dot)
                     Positioned(

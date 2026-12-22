@@ -32,24 +32,37 @@ const Map<String, IconData> prayerIcons = {
   'isha': Icons.nightlight_round,
 };
 
-class PrayerStrip extends StatefulWidget {
-  const PrayerStrip({super.key, required this.calendar, this.onTap});
+/// The prayer panel under the sky: the next prayer with a live countdown and
+/// how far the time between two prayers has run, then today's five times.
+class PrayerPanel extends StatefulWidget {
+  const PrayerPanel({
+    super.key,
+    required this.calendar,
+    this.failed = false,
+    this.onTap,
+    this.margin = const EdgeInsets.symmetric(horizontal: 16),
+  });
 
   final CalendarData? calendar;
+
+  /// The calendar could not be loaded (and none is cached).
+  final bool failed;
   final VoidCallback? onTap;
+  final EdgeInsetsGeometry margin;
 
   @override
-  State<PrayerStrip> createState() => _PrayerStripState();
+  State<PrayerPanel> createState() => _PrayerPanelState();
 }
 
-class _PrayerStripState extends State<PrayerStrip> {
+class _PrayerPanelState extends State<PrayerPanel> {
   Timer? _tick;
+  DateTime _now = DamascusClock.now();
 
   @override
   void initState() {
     super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DamascusClock.now());
     });
   }
 
@@ -59,33 +72,129 @@ class _PrayerStripState extends State<PrayerStrip> {
     super.dispose();
   }
 
+  static String _two(int n) => n.toString().padLeft(2, '0');
+
   @override
   Widget build(BuildContext context) {
-    final now = DamascusClock.now();
-    final today = widget.calendar?.dayOf(DamascusClock.iso(now));
-    if (today == null) return const SizedBox.shrink();
-    final state = PrayerState.at(now, widget.calendar);
-    final nextKey = state.nextPrayer != null &&
-            DamascusClock.iso(state.nextPrayer!.at) == today.date
-        ? state.nextPrayer!.key
-        : null;
-    final isFriday = now.weekday == DateTime.friday;
+    final cal = widget.calendar;
+    final today = cal?.dayOf(DamascusClock.iso(_now));
+    final state = PrayerState.at(_now, cal);
 
-    return HubCard(
-      onTap: widget.onTap,
-      padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
-      child: Row(
-        children: [
-          for (final k in prayerKeys)
-            if (k != 'sunrise')
-              Expanded(
-              child: _cell(
-                k,
-                k == 'dhuhr' && isFriday ? 'الجمعة' : prayerNamesAr[k]!,
-                today.prayers[k] ?? '',
-                k == nextKey,
+    if (today == null || !state.known) {
+      return HubCard(
+        margin: widget.margin,
+        child: Row(
+          children: [
+            Icon(
+              widget.failed ? Icons.cloud_off_rounded : Icons.access_time_rounded,
+              color: HubColors.muted,
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                widget.failed
+                    ? 'تعذّر تحميل مواقيت الصلاة، اسحب الصفحة للتحديث'
+                    : 'جارٍ تحميل مواقيت الصلاة…',
+                style: hubBody,
               ),
             ),
+          ],
+        ),
+      );
+    }
+
+    final next = state.nextPrayer!;
+    final nextName = next.key == 'dhuhr' && next.at.weekday == DateTime.friday
+        ? 'الجمعة'
+        : next.name;
+    final at = time12('${_two(next.at.hour)}:${_two(next.at.minute)}');
+    final nextKey = DamascusClock.iso(next.at) == today.date ? next.key : null;
+    final isFriday = _now.weekday == DateTime.friday;
+
+    return HubCard(
+      margin: widget.margin,
+      onTap: widget.onTap,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: HubColors.goldSoft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(prayerIcons[next.key], color: HubColors.goldDeep, size: 23),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('الصلاة القادمة', style: hubMuted),
+                    Text(
+                      '$nextName · $at',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: HubColors.ink,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      countdownLabel(state.remaining(_now)),
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 23,
+                        fontWeight: FontWeight.bold,
+                        color: HubColors.dome,
+                        height: 1.2,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  const Text('متبقٍّ', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: HubColors.muted)),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SoftProgress(
+            value: state.progress(_now),
+            color: HubColors.gold,
+            background: HubColors.line,
+            height: 4,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (final k in prayerKeys)
+                if (k != 'sunrise')
+                  Expanded(
+                    child: _cell(
+                      k,
+                      k == 'dhuhr' && isFriday ? 'الجمعة' : prayerNamesAr[k]!,
+                      today.prayers[k] ?? '',
+                      k == nextKey,
+                    ),
+                  ),
+            ],
+          ),
         ],
       ),
     );

@@ -124,7 +124,8 @@ class HubSectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),
+      // Lines up with the cards' 16-point edge.
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 6),
       child: Row(
         children: [
           Container(

@@ -194,7 +194,7 @@ class _HubSkyHeaderState extends State<HubSkyHeader>
   @override
   void initState() {
     super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() => _now = DamascusClock.now());
     });
   }
@@ -253,15 +253,15 @@ class _HubSkyHeaderState extends State<HubSkyHeader>
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(20, top + 8, 10, 30),
+              padding: EdgeInsets.fromLTRB(16, top + 10, 16, 46),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _greetingRow(),
-                  const SizedBox(height: 10),
-                  _dates(today),
+                  const TaqwaSloganPlate(),
                   const SizedBox(height: 14),
-                  _nextPrayer(state, today),
+                  _greetingRow(),
+                  const SizedBox(height: 4),
+                  _dates(today),
                 ],
               ),
             ),
@@ -272,6 +272,7 @@ class _HubSkyHeaderState extends State<HubSkyHeader>
   }
 
   Widget _greetingRow() {
+    final iconColor = Colors.white.withValues(alpha: 0.85);
     return Row(
       children: [
         Expanded(
@@ -282,7 +283,8 @@ class _HubSkyHeaderState extends State<HubSkyHeader>
                 'السلام عليكم',
                 style: TextStyle(
                   fontFamily: 'Cairo',
-                  fontSize: 13,
+                  fontSize: 12.5,
+                  height: 1.4,
                   color: Colors.white.withValues(alpha: 0.75),
                 ),
               ),
@@ -292,7 +294,7 @@ class _HubSkyHeaderState extends State<HubSkyHeader>
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontFamily: 'Cairo',
-                  fontSize: 22,
+                  fontSize: 21,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
                   height: 1.3,
@@ -304,54 +306,63 @@ class _HubSkyHeaderState extends State<HubSkyHeader>
         if (widget.onRefresh != null)
           IconButton(
             tooltip: 'تحديث',
+            visualDensity: VisualDensity.compact,
             onPressed: widget.onRefresh,
-            icon: Icon(Icons.refresh_rounded,
-                color: Colors.white.withValues(alpha: 0.85), size: 22),
+            icon: Icon(Icons.refresh_rounded, color: iconColor, size: 22),
           ),
         if (widget.onLogout != null)
           IconButton(
             tooltip: 'تسجيل الخروج',
+            visualDensity: VisualDensity.compact,
             onPressed: widget.onLogout,
-            icon: Icon(Icons.logout_rounded,
-                color: Colors.white.withValues(alpha: 0.85), size: 21),
+            icon: Icon(Icons.logout_rounded, color: iconColor, size: 21),
           ),
       ],
     );
   }
 
+  /// One line: the Hijri date first, then the civil one; the day's
+  /// occasions (from the calendar) under it.
   Widget _dates(CalendarDay? today) {
     final h = today?.hijri;
+    const goldText = Color(0xFFF7DE8A);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (h != null)
-          Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.nightlight_round,
-                      size: 18, color: Color(0xFFF2D16B)),
-                  const SizedBox(width: 6),
-                  Text(
-                    h.label,
-                    style: const TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFFF7DE8A),
-                    ),
-                  ),
-                ],
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 2,
+          children: [
+            if (h != null) ...[
+              const Icon(Icons.nightlight_round, size: 16, color: Color(0xFFF2D16B)),
+              Text(
+                h.label,
+                style: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: goldText,
+                ),
+              ),
+              Container(
+                width: 4,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.5),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+            Text(
+              gregorianLabel(_now),
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 12.5,
+                color: Colors.white.withValues(alpha: 0.82),
               ),
             ),
-        Text(
-          gregorianLabel(_now),
-          style: TextStyle(
-            fontFamily: 'Cairo',
-            fontSize: 13,
-            color: Colors.white.withValues(alpha: 0.8),
-          ),
+          ],
         ),
         if (today != null && today.occasions.isNotEmpty) ...[
           const SizedBox(height: 6),
@@ -361,8 +372,7 @@ class _HubSkyHeaderState extends State<HubSkyHeader>
             children: [
               for (final o in today.occasions)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
@@ -375,7 +385,7 @@ class _HubSkyHeaderState extends State<HubSkyHeader>
                       fontFamily: 'Cairo',
                       fontSize: 11.5,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFFF7DE8A),
+                      color: goldText,
                     ),
                   ),
                 ),
@@ -385,129 +395,129 @@ class _HubSkyHeaderState extends State<HubSkyHeader>
       ],
     );
   }
+}
 
-  Widget _nextPrayer(PrayerState state, CalendarDay? today) {
-    final glass = BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-    );
+// ═══════════════════════════════════════════════════════════════════════════
+// «إلهي أنت مقصودي ورضاك مطلوبي» — the mosque's motto, the first line of the
+// student's page: gold Ruqaa script in a framed plate, with a light that
+// sweeps across it every few seconds.
+// ═══════════════════════════════════════════════════════════════════════════
 
-    if (!state.known) {
-      return Container(
-        width: double.infinity,
-        margin: const EdgeInsetsDirectional.only(end: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: glass,
-        child: Row(
-          children: [
-            Icon(
-              widget.calendarFailed
-                  ? Icons.cloud_off_rounded
-                  : Icons.access_time_rounded,
-              color: Colors.white70,
-              size: 20,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                widget.calendarFailed
-                    ? 'تعذّر تحميل مواقيت الصلاة — اسحب الصفحة للتحديث'
-                    : 'جارٍ تحميل مواقيت الصلاة…',
-                style: const TextStyle(
-                  fontFamily: 'Cairo',
-                  fontSize: 13,
-                  color: Colors.white,
+class TaqwaSloganPlate extends StatefulWidget {
+  const TaqwaSloganPlate({super.key});
+
+  static const String motto = 'إلهي أنت مقصودي ورضاك مطلوبي';
+
+  @override
+  State<TaqwaSloganPlate> createState() => _TaqwaSloganPlateState();
+}
+
+class _TaqwaSloganPlateState extends State<TaqwaSloganPlate>
+    with SingleTickerProviderStateMixin {
+  static const Color _gold = Color(0xFFF2D16B);
+  static const Color _goldDeep = Color(0xFFD9AE3F);
+  static const Color _goldLight = Color(0xFFFFF6D6);
+
+  late final AnimationController _shine = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 7),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (still) {
+      _shine
+        ..stop()
+        ..value = 1;
+    } else if (!_shine.isAnimating) {
+      _shine.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _shine.dispose();
+    super.dispose();
+  }
+
+  /// Gold, with a bright band crossing from right to left during the
+  /// first 40% of each cycle, then resting.
+  Shader _shader(Rect rect, double t) {
+    final sweep = (t / 0.4).clamp(0.0, 1.0).toDouble();
+    final p = 1.25 - sweep * 1.5; // 1.25 → −0.25
+    double at(double x) => x.clamp(0.0, 1.0).toDouble();
+    return LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: const [_goldDeep, _gold, _goldLight, _gold, _goldDeep],
+      stops: [0, at(p - 0.14), at(p), at(p + 0.14), 1],
+    ).createShader(rect);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, child) => Opacity(
+        opacity: v,
+        child: Transform.scale(scale: 0.94 + 0.06 * v, child: child),
+      ),
+      child: Semantics(
+        header: true,
+        label: TaqwaSloganPlate.motto,
+        excludeSemantics: true,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _gold.withValues(alpha: 0.5)),
+            boxShadow: [
+              BoxShadow(
+                color: _gold.withValues(alpha: 0.16),
+                blurRadius: 22,
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(
+                height: 10,
+                width: double.infinity,
+                child: CustomPaint(painter: _OrnamentRulePainter(_gold)),
+              ),
+              AnimatedBuilder(
+                animation: _shine,
+                builder: (context, child) => ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (rect) => _shader(rect, _shine.value),
+                  child: child,
+                ),
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    TaqwaSloganPlate.motto,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'ArefRuqaa',
+                      fontSize: 27,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                      height: 1.55,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final next = state.nextPrayer!;
-    final isFriday = next.at.weekday == DateTime.friday;
-    final prayerName = next.key == 'dhuhr' && isFriday ? 'الجمعة' : next.name;
-    final label = 'بقي على صلاة $prayerName';
-    final hhmm =
-        '${next.at.hour.toString().padLeft(2, '0')}:${next.at.minute.toString().padLeft(2, '0')}';
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: widget.onOpenCalendar,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          margin: const EdgeInsetsDirectional.only(end: 10),
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: glass,
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label,
-                          style: TextStyle(
-                            fontFamily: 'Cairo',
-                            fontSize: 12.5,
-                            color: Colors.white.withValues(alpha: 0.85),
-                          ),
-                        ),
-                        Text(
-                          '$prayerName · ${time12(hhmm)}',
-                          style: const TextStyle(
-                            fontFamily: 'Cairo',
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      countdownLabel(state.remaining(_now)),
-                      style: const TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SoftProgress(
-                value: state.progress(_now),
-                color: const Color(0xFFF2D16B),
-                background: Colors.white.withValues(alpha: 0.18),
-                height: 5,
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  const Spacer(),
-                  Text(
-                    'الروزنامة',
-                    style: TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
-                  ),
-                  Icon(Icons.chevron_left_rounded,
-                      size: 16, color: Colors.white.withValues(alpha: 0.9)),
-                ],
+              const SizedBox(
+                height: 10,
+                width: double.infinity,
+                child: CustomPaint(painter: _OrnamentRulePainter(_gold)),
               ),
             ],
           ),
@@ -515,4 +525,47 @@ class _HubSkyHeaderState extends State<HubSkyHeader>
       ),
     );
   }
+}
+
+/// ── ◆ ── : a gold rule fading out to both sides, a diamond at its middle.
+class _OrnamentRulePainter extends CustomPainter {
+  const _OrnamentRulePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final reach = size.width * 0.42;
+
+    for (final dir in const [-1.0, 1.0]) {
+      final a = Offset(cx + dir * 16, cy);
+      final b = Offset(cx + dir * reach, cy);
+      canvas.drawLine(
+        a,
+        b,
+        Paint()
+          ..strokeWidth = 1
+          ..shader = LinearGradient(
+            // From the diamond outwards, whichever side this is.
+            begin: dir > 0 ? Alignment.centerLeft : Alignment.centerRight,
+            end: dir > 0 ? Alignment.centerRight : Alignment.centerLeft,
+            colors: [color.withValues(alpha: 0.9), color.withValues(alpha: 0)],
+          ).createShader(Rect.fromPoints(a, b)),
+      );
+      canvas.drawCircle(
+          Offset(cx + dir * 10, cy), 1.4, Paint()..color = color.withValues(alpha: 0.9));
+    }
+    final d = Path()
+      ..moveTo(cx, cy - 4)
+      ..lineTo(cx + 4, cy)
+      ..lineTo(cx, cy + 4)
+      ..lineTo(cx - 4, cy)
+      ..close();
+    canvas.drawPath(d, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_OrnamentRulePainter old) => old.color != color;
 }
