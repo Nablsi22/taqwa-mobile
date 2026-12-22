@@ -146,6 +146,9 @@ $mustExist = @(
   'firebase-messaging-sw.js', 'firebase-config.js', 'favicon.png',
   'canvaskit\canvaskit.js', 'canvaskit\canvaskit.wasm',
   'assets\FontManifest.json', 'icons\Icon-192.png', 'icons\apple-touch-icon.png',
+  # The HTML splash in index.html draws with these.
+  'assets\assets\images\splash_mosque.png', 'assets\assets\images\splash_title.png',
+  'assets\assets\fonts\ArefRuqaa-Bold.ttf',
   'vendor\firebase\firebase-app.js', 'vendor\firebase\firebase-messaging.js',
   'vendor\firebase\firebase-app-compat.js', 'vendor\firebase\firebase-messaging-compat.js'
 )
