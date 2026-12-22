@@ -77,6 +77,9 @@ class _HizbScreenState extends State<HizbScreen> {
     );
   }
 
+  /// A paragraph as blocks. A repetition mark belongs to exactly the piece
+  /// the edition puts it after, so that piece gets its own framed block with
+  /// the counter in its corner — never a mark trailing the whole paragraph.
   Widget _paragraph(List<HizbSpan> spans) {
     final text = TextStyle(
       fontFamily: 'Amiri',
@@ -91,11 +94,6 @@ class _HizbScreenState extends State<HizbScreen> {
       height: 2.2,
       color: HubColors.dome,
     );
-    final ref = TextStyle(
-      fontFamily: 'Cairo',
-      fontSize: _size * 0.55,
-      color: HubColors.muted,
-    );
     final note = TextStyle(
       fontFamily: 'Cairo',
       fontSize: _size * 0.68,
@@ -103,25 +101,142 @@ class _HizbScreenState extends State<HizbScreen> {
       color: HubColors.violet,
     );
 
-    final children = <InlineSpan>[];
+    final units = <_Unit>[];
     for (final s in spans) {
-      switch (s) {
-        case HizbText t:
-          children.add(TextSpan(text: '${t.text} ', style: text));
-        case HizbQuran q:
-          children.add(TextSpan(text: '﴿${q.verses.join(' ۝ ')}﴾', style: quran));
-          children.add(TextSpan(text: ' [${q.reference}] ', style: ref));
-        case HizbRepeat r:
-          children.add(WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: _RepeatChip(times: r.times, label: r.label),
-          ));
-          children.add(const TextSpan(text: ' '));
-        case HizbNote n:
-          children.add(TextSpan(text: '(${n.text}) ', style: note));
+      if (s is HizbRepeat && units.isNotEmpty && units.last.repeat == null) {
+        units.last.repeat = s;
+      } else {
+        units.add(_Unit(s));
       }
     }
-    return Text.rich(TextSpan(children: children), textAlign: TextAlign.justify);
+
+    final blocks = <Widget>[];
+    for (final u in units) {
+      final r = u.repeat;
+      final chip = r == null ? null : _RepeatChip(times: r.times, label: r.label);
+      switch (u.span) {
+        case HizbText t:
+          final body = Text(t.text, style: text, textAlign: TextAlign.justify);
+          blocks.add(chip == null ? body : _RepeatBlock(chip: chip, child: body));
+        case HizbQuran q:
+          blocks.add(_QuranBlock(
+            title: q.reference.contains(':') ? q.reference : 'سورة ${q.reference}',
+            chip: chip,
+            size: _size,
+            child: Text(
+              '﴿${q.verses.join(' ۝ ')}﴾',
+              style: quran,
+              textAlign: TextAlign.justify,
+            ),
+          ));
+        case HizbNote n:
+          blocks.add(Text('(${n.text})', style: note));
+        case HizbRepeat lone:
+          blocks.add(Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: _RepeatChip(times: lone.times, label: lone.label),
+          ));
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < blocks.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          blocks[i],
+        ],
+      ],
+    );
+  }
+}
+
+class _Unit {
+  _Unit(this.span);
+
+  final HizbSpan span;
+  HizbRepeat? repeat;
+}
+
+/// Words said more than once: a gold frame around exactly those words, the
+/// counter on its top edge.
+class _RepeatBlock extends StatelessWidget {
+  const _RepeatBlock({required this.chip, required this.child});
+
+  final Widget chip;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      decoration: BoxDecoration(
+        color: HubColors.goldSoft.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: HubColors.gold.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(alignment: AlignmentDirectional.centerEnd, child: chip),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Verses of the Quran: their own block, headed by the surah (and the
+/// counter, when the edition repeats them).
+class _QuranBlock extends StatelessWidget {
+  const _QuranBlock({
+    required this.title,
+    required this.size,
+    required this.child,
+    this.chip,
+  });
+
+  final String title;
+  final double size;
+  final Widget child;
+  final Widget? chip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F5FA),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: HubColors.dome.withValues(alpha: 0.14)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.menu_book_rounded, size: 15, color: HubColors.dome),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: (size * 0.6).clamp(11.0, 16.0).toDouble(),
+                    fontWeight: FontWeight.bold,
+                    color: HubColors.dome,
+                  ),
+                ),
+              ),
+              ?chip,
+            ],
+          ),
+          child,
+        ],
+      ),
+    );
   }
 }
 
