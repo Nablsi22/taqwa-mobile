@@ -15,11 +15,15 @@ class FajrHistoryView extends StatefulWidget {
     super.key,
     required this.studentId,
     this.scrollController,
+    this.header,
     this.footer,
   });
 
   final String studentId;
   final ScrollController? scrollController;
+
+  /// Shown before the summary, edge to edge (e.g. «من أجواء الفجر»).
+  final Widget? header;
 
   /// Shown after the list (e.g. the developer credit on the student page).
   final Widget? footer;
@@ -99,8 +103,18 @@ class _FajrHistoryViewState extends State<FajrHistoryView> {
       child: ListView(
         controller: widget.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: const EdgeInsets.fromLTRB(0, 16, 0, 24),
         children: [
+          ?widget.header,
+          for (final w in _body(h, current))
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: w),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _body(FajrHistory h, FajrCourseHistory? current) {
+    return [
           _summary(h, current),
           const SizedBox(height: 14),
           if (current != null) ...[
@@ -127,9 +141,7 @@ class _FajrHistoryViewState extends State<FajrHistoryView> {
             for (final c in h.courses)
               if (c.count > 0) _course(c),
           ?widget.footer,
-        ],
-      ),
-    );
+    ];
   }
 
   Widget _summary(FajrHistory h, FajrCourseHistory? current) {

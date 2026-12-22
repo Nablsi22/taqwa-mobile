@@ -606,3 +606,82 @@ const Map<String, String> salamMessages = {
 
 const String salamReplyCode = 'REPLY';
 const String salamReplyText = 'وعليكم السلام ورحمة الله وبركاته';
+
+// ─────────────────────────────────────────────────────────────────────────
+// «صور الفجر»
+// ─────────────────────────────────────────────────────────────────────────
+
+/// A picture on the students' Fajr tab.
+class HubPhoto {
+  const HubPhoto({
+    required this.id,
+    required this.caption,
+    required this.createdAt,
+    required this.version,
+  });
+
+  final String id;
+  final String? caption;
+
+  /// When it was added (UTC).
+  final DateTime createdAt;
+
+  /// Changes only with the picture itself: the key of every cache.
+  final int version;
+
+  static HubPhoto? fromJson(dynamic v) {
+    if (v is! Map) return null;
+    final j = Map<String, dynamic>.from(v);
+    final id = _text(j['id']);
+    if (id.isEmpty) return null;
+    final caption = j['caption']?.toString().trim();
+    final at = DateTime.tryParse(_text(j['createdAt']))?.toUtc() ??
+        DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    return HubPhoto(
+      id: id,
+      caption: (caption == null || caption.isEmpty) ? null : caption,
+      createdAt: at,
+      version: _int(j['version'], at.millisecondsSinceEpoch),
+    );
+  }
+
+  static List<HubPhoto> listOf(dynamic v) => v is List
+      ? v.map(HubPhoto.fromJson).whereType<HubPhoto>().toList()
+      : const <HubPhoto>[];
+}
+
+/// The admin's view of a picture.
+class HubPhotoAdmin {
+  const HubPhotoAdmin({
+    required this.photo,
+    required this.enabled,
+    required this.expiresAt,
+    required this.bytes,
+    required this.live,
+  });
+
+  final HubPhoto photo;
+  final bool enabled;
+  final DateTime expiresAt;
+  final int bytes;
+
+  /// Shown to students right now.
+  final bool live;
+
+  static HubPhotoAdmin? fromJson(dynamic v) {
+    final p = HubPhoto.fromJson(v);
+    if (p == null) return null;
+    final j = Map<String, dynamic>.from(v as Map);
+    return HubPhotoAdmin(
+      photo: p,
+      enabled: _bool(j['enabled']),
+      expiresAt: DateTime.tryParse(_text(j['expiresAt']))?.toUtc() ?? p.createdAt,
+      bytes: _int(j['bytes']),
+      live: _bool(j['live']),
+    );
+  }
+
+  static List<HubPhotoAdmin> listOf(dynamic v) => v is List
+      ? v.map(HubPhotoAdmin.fromJson).whereType<HubPhotoAdmin>().toList()
+      : const <HubPhotoAdmin>[];
+}

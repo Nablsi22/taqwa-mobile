@@ -21,6 +21,7 @@ import '../../../../core/utils/meeting_days.dart';
 import '../../../attendance_stats/presentation/attendance_explain.dart';
 import '../../../attendance_stats/presentation/attendance_ui.dart' show studentsAr;
 import 'admin_credentials_screen.dart';
+import '../../../student_hub/presentation/screens/fajr_photos_screen.dart';
 import '../../../student_hub/presentation/screens/hub_settings_screen.dart';
 import '../../../student_hub/presentation/screens/occasions_screen.dart';
 import '../../../terms/presentation/screens/admin_terms_screen.dart';
@@ -627,6 +628,18 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         'عبارة وزينة في صفحة الطالب لرمضان والأعياد والمناسبات الخاصة',
                     color: const Color(0xFF9C7A12),
                     onTap: () => _navigate(const OccasionsScreen()),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: _buildActionCard(
+                    icon: Icons.photo_library_rounded,
+                    title: 'صور الفجر',
+                    subtitle: 'صور من أجواء الفجر تظهر للطلاب في تبويب «الفجر» لأيام محددة',
+                    color: const Color(0xFF1C2D5E),
+                    onTap: () => _navigate(const FajrPhotosScreen()),
                   ),
                 ),
               ),

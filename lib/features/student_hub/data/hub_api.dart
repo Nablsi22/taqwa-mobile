@@ -135,6 +135,69 @@ class HubApi {
   Future<Map<String, dynamic>> clearOccasionImage(String id) =>
       _call(() => _client.delete('/hub/occasions/$id/image'));
 
+  // ── «صور الفجر» ──
+
+  /// Recently shown pictures, newest kept; a few dozen at most in memory.
+  static final Map<String, Uint8List> _photoCache = {};
+  static final Map<String, Future<Uint8List>> _photoLoading = {};
+  static const int _photoCacheSize = 24;
+
+  Future<List<HubPhoto>> photos() async =>
+      HubPhoto.listOf(await _callAny(() => _client.get('/hub/photos')));
+
+  /// A picture's bytes: from memory, from a request already under way, or
+  /// fetched once (the browser may also keep it: the server marks it
+  /// immutable under its version).
+  Future<Uint8List> photoBytes(String id, int version) {
+    final key = '$id@$version';
+    final hit = _photoCache.remove(key);
+    if (hit != null) {
+      _photoCache[key] = hit; // most recently used last
+      return Future.value(hit);
+    }
+    return _photoLoading[key] ??= () async {
+      try {
+        final res = await _client.dio.get<List<int>>(
+          '/hub/photos/$id/image',
+          queryParameters: {'v': version},
+          options: Options(responseType: ResponseType.bytes),
+        );
+        final bytes = Uint8List.fromList(res.data ?? const []);
+        _photoCache[key] = bytes;
+        while (_photoCache.length > _photoCacheSize) {
+          _photoCache.remove(_photoCache.keys.first);
+        }
+        return bytes;
+      } on DioException catch (e) {
+        throw _map(e);
+      } finally {
+        _photoLoading.remove(key);
+      }
+    }();
+  }
+
+  /// Admin: every picture kept.
+  Future<List<HubPhotoAdmin>> managePhotos() async =>
+      HubPhotoAdmin.listOf(await _callAny(() => _client.get('/hub/photos/manage')));
+
+  Future<List<HubPhotoAdmin>> addPhoto(Uint8List bytes, {String? caption, int? days}) async =>
+      HubPhotoAdmin.listOf(await _callAny(() => _client.post('/hub/photos', data: {
+            'data': base64Encode(bytes),
+            if (caption != null && caption.trim().isNotEmpty) 'caption': caption.trim(),
+            'days': ?days,
+          })));
+
+  Future<List<HubPhotoAdmin>> updatePhoto(String id,
+          {String? caption, bool? enabled, int? days}) async =>
+      HubPhotoAdmin.listOf(await _callAny(() => _client.patch('/hub/photos/$id', data: {
+            'caption': ?caption,
+            'enabled': ?enabled,
+            'days': ?days,
+          })));
+
+  Future<List<HubPhotoAdmin>> deletePhoto(String id) async =>
+      HubPhotoAdmin.listOf(await _callAny(() => _client.delete('/hub/photos/$id')));
+
   // ── Admin ──
 
   Future<Map<String, dynamic>> settings() =>
@@ -142,6 +205,15 @@ class HubApi {
 
   Future<Map<String, dynamic>> saveSettings(Map<String, dynamic> settings) =>
       _call(() => _client.put('/hub/settings', data: {'settings': settings}));
+
+  /// For answers that are a list.
+  Future<dynamic> _callAny(Future<Response> Function() send) async {
+    try {
+      return (await send()).data;
+    } on DioException catch (e) {
+      throw _map(e);
+    }
+  }
 
   Future<Map<String, dynamic>> _call(Future<Response> Function() send) async {
     try {

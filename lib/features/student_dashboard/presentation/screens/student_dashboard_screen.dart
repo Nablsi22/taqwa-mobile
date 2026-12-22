@@ -34,6 +34,7 @@ import '../../../student_hub/presentation/screens/hub_calendar_screen.dart';
 import '../../../student_hub/presentation/screens/tasbih_screen.dart';
 import '../../../student_hub/presentation/widgets/brothers_tab.dart';
 import '../../../student_hub/presentation/widgets/hub_cards.dart';
+import '../../../student_hub/presentation/widgets/fajr_photos.dart';
 import '../../../student_hub/presentation/widgets/hub_ui.dart';
 import '../../../student_hub/presentation/widgets/occasion_banner.dart';
 import '../../../student_hub/presentation/widgets/sky_header.dart';
@@ -1563,6 +1564,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
         Expanded(
           child: FajrHistoryView(
             studentId: id,
+            header: const FajrPhotoCarousel(),
             footer: const Center(child: DeveloperCredit(padding: EdgeInsets.fromLTRB(24, 20, 24, 20))),
           ),
         ),
